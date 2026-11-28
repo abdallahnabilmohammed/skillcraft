@@ -1,0 +1,9 @@
+logging:
+  level:
+    com.skillcraft: DEBUG
+    org.flywaydb: INFO
+    org.hibernate.SQL: WARN
+
+springdoc:
+  swagger-ui:
+    enabled: true
