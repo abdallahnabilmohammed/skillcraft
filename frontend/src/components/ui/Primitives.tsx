@@ -1,0 +1,225 @@
+import React from 'react';
+import { Loader2, X } from 'lucide-react';
+
+type ButtonVariant = 'primary' | 'gold' | 'secondary' | 'ghost' | 'danger' | 'dark-glass';
+type ButtonSize = 'sm' | 'md' | 'lg';
+
+interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  loading?: boolean;
+}
+
+export function Button({
+  variant = 'primary',
+  size = 'md',
+  loading = false,
+  disabled,
+  className = '',
+  children,
+  ...rest
+}: ButtonProps) {
+  const base =
+    'inline-flex items-center justify-center gap-2 font-semibold rounded-xl transition-all duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:opacity-55 disabled:cursor-not-allowed';
+
+  const variants: Record<ButtonVariant, string> = {
+    primary: 'bg-magic-gradient text-white shadow-sm hover:brightness-108 active:scale-[0.99]',
+    gold: 'bg-gold-gradient text-indigo-950 font-bold shadow-sm hover:brightness-105 active:scale-[0.99]',
+    secondary: 'bg-white text-indigo-900 border border-surface-border-strong hover:bg-violet-50 hover:border-violet-400',
+    ghost: 'bg-transparent text-ink-secondary hover:bg-violet-50 hover:text-indigo-900',
+    danger: 'bg-danger-600 text-white hover:bg-danger-500',
+    'dark-glass': 'bg-white/12 text-white border border-white/20 hover:bg-white/20 backdrop-blur-md',
+  };
+
+  const sizes: Record<ButtonSize, string> = {
+    sm: 'px-3 py-1.5 text-xs',
+    md: 'px-4 py-2.5 text-sm',
+    lg: 'px-6 py-3 text-base',
+  };
+
+  return (
+    <button
+      disabled={disabled || loading}
+      className={`${base} ${variants[variant]} ${sizes[size]} ${className}`}
+      {...rest}
+    >
+      {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+      {children}
+    </button>
+  );
+}
+
+interface CardProps {
+  children: React.ReactNode;
+  className?: string;
+  surface?: 'light' | 'dark' | 'pro';
+}
+
+export function Card({ children, className = '', surface = 'light' }: CardProps) {
+  const styles =
+    surface === 'dark'
+      ? 'glass-dark text-white rounded-2xl shadow-lg'
+      : surface === 'pro'
+      ? 'bg-surface-card border border-surface-border rounded-2xl shadow-xs'
+      : 'bg-surface-card border border-surface-border rounded-2xl shadow-[var(--shadow-soft)]';
+  return <div className={`${styles} ${className}`}>{children}</div>;
+}
+
+type BadgeTone = 'violet' | 'gold' | 'electric' | 'success' | 'danger' | 'warning' | 'neutral';
+
+export function Badge({
+  children,
+  tone = 'violet',
+  className = '',
+}: {
+  children: React.ReactNode;
+  tone?: BadgeTone;
+  className?: string;
+}) {
+  const tones: Record<BadgeTone, string> = {
+    violet: 'bg-violet-100 text-purple-800 border-violet-400/30',
+    gold: 'bg-gold-100 text-warning-600 border-gold-400/50',
+    electric: 'bg-electric-100 text-electric-600 border-electric-400/40',
+    success: 'bg-success-100 text-success-600 border-success-500/30',
+    danger: 'bg-danger-100 text-danger-600 border-danger-500/30',
+    warning: 'bg-warning-100 text-warning-600 border-gold-500/30',
+    neutral: 'bg-surface-subtle text-ink-secondary border-surface-border',
+  };
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${tones[tone]} ${className}`}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  dark = false,
+  maxWidth = 'max-w-lg',
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+  dark?: boolean;
+  maxWidth?: string;
+}) {
+  if (!open) return null;
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-indigo-950/70 p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className={`relative w-full ${maxWidth} max-h-[90vh] overflow-y-auto rounded-2xl border p-6 shadow-2xl ${
+          dark
+            ? 'border-violet-400/30 bg-indigo-900 text-white'
+            : 'border-surface-border bg-white text-ink-primary'
+        }`}
+      >
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <h2 className={`text-lg font-bold ${dark ? 'font-display text-white' : 'text-ink-primary'}`}>
+            {title}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1.5 opacity-70 hover:bg-violet-500/15 hover:opacity-100 cursor-pointer"
+            aria-label="Close modal"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function Spinner({ label = 'Loading...' }: { label?: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-3 py-16 text-ink-muted">
+      <Loader2 className="h-8 w-8 animate-spin text-violet-500" />
+      <p className="text-sm font-medium">{label}</p>
+    </div>
+  );
+}
+
+export function EmptyState({
+  icon,
+  title,
+  description,
+  action,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-surface-border-strong bg-white/80 px-6 py-14 text-center">
+      <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-purple-800">
+        {icon}
+      </div>
+      <h3 className="text-base font-bold text-ink-primary">{title}</h3>
+      <p className="mt-1 max-w-md text-sm text-ink-muted">{description}</p>
+      {action && <div className="mt-5">{action}</div>}
+    </div>
+  );
+}
+
+export function FormField({
+  label,
+  hint,
+  error,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  error?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="block space-y-1.5">
+      <span className="block text-sm font-semibold text-ink-primary">{label}</span>
+      {children}
+      {hint && !error && <span className="block text-xs text-ink-muted">{hint}</span>}
+      {error && <span className="block text-xs font-medium text-danger-600">{error}</span>}
+    </label>
+  );
+}
+
+export const inputClassName =
+  'w-full rounded-xl border border-surface-border-strong bg-white px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-ink-muted/70 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20 transition-colors';
+
+export function Pagination({
+  page,
+  totalPages,
+  onPageChange,
+}: {
+  page: number;
+  totalPages: number;
+  onPageChange: (nextPage: number) => void;
+}) {
+  if (totalPages <= 1) return null;
+  return (
+    <div className="mt-6 flex items-center justify-center gap-3">
+      <Button variant="secondary" size="sm" disabled={page <= 0} onClick={() => onPageChange(page - 1)}>
+        Previous
+      </Button>
+      <span className="font-numeric text-sm font-bold text-ink-secondary">
+        Page {page + 1} / {totalPages}
+      </span>
+      <Button variant="secondary" size="sm" disabled={page + 1 >= totalPages} onClick={() => onPageChange(page + 1)}>
+        Next
+      </Button>
+    </div>
+  );
+}

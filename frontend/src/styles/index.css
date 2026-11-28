@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+@theme {
+  /* === SkillCraft Mixed Fantasy Color Tokens === */
+  --color-indigo-950: #16104B;
+  --color-indigo-900: #241B73;
+  --color-indigo-800: #31258F;
+  --color-purple-800: #4933B8;
+  --color-purple-700: #5D42D1;
+  --color-violet-600: #7C47E8;
+  --color-violet-500: #9361F4;
+  --color-violet-400: #AD84FA;
+  --color-violet-100: #EFE9FE;
+  --color-violet-50: #F7F4FF;
+
+  --color-pink-500: #D76EE3;
+  --color-pink-400: #E58BEF;
+  --color-pink-200: #F6D3FA;
+
+  --color-electric-600: #3B80F5;
+  --color-electric-500: #5D9BFF;
+  --color-electric-400: #87B6FF;
+  --color-electric-100: #E6F0FF;
+
+  --color-gold-600: #D4962A;
+  --color-gold-500: #E6A93B;
+  --color-gold-400: #F3BC54;
+  --color-gold-300: #FAD37F;
+  --color-gold-100: #FEF5DF;
+
+  /* === Light Fantasy & Professional Fantasy Surfaces === */
+  --color-surface-canvas: #F6F4FC;
+  --color-surface-subtle: #EFEBF9;
+  --color-surface-card: #FFFFFF;
+  --color-surface-border: #E4DDF5;
+  --color-surface-border-strong: #D0C5EC;
+
+  /* === Typography Ink Tokens === */
+  --color-ink-primary: #1B1638;
+  --color-ink-secondary: #3E3763;
+  --color-ink-muted: #655E85;
+
+  /* === Semantic Feedback Tokens === */
+  --color-success-600: #15803D;
+  --color-success-500: #16A34A;
+  --color-success-100: #DCFCE7;
+  --color-danger-600: #DC2626;
+  --color-danger-500: #EF4444;
+  --color-danger-100: #FEE2E2;
+  --color-warning-600: #B45309;
+  --color-warning-100: #FEF3C7;
+
+  /* === Official SkillCraft Typography === */
+  --font-display: "Audiowide", system-ui, sans-serif;
+  --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-numeric: "Rajdhani", system-ui, sans-serif;
+
+  /* === Radii & Shadows === */
+  --radius-card: 1rem;
+  --radius-pill: 9999px;
+  --shadow-soft: 0 8px 30px -12px rgba(36, 27, 115, 0.14);
+  --shadow-card-hover: 0 16px 36px -12px rgba(73, 51, 184, 0.22);
+  --shadow-magic: 0 0 24px rgba(147, 97, 244, 0.35);
+  --shadow-gold: 0 0 20px rgba(243, 188, 84, 0.38);
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-surface-canvas);
+    color: var(--color-ink-primary);
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-numeric {
+    font-family: var(--font-numeric);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* === Reusable Fantasy Environment Utilities === */
+.bg-dark-fantasy {
+  background: radial-gradient(circle at 80% 15%, rgba(147, 97, 244, 0.32), transparent 48%),
+              radial-gradient(circle at 15% 85%, rgba(93, 155, 255, 0.18), transparent 45%),
+              linear-gradient(135deg, #16104B 0%, #241B73 52%, #392796 100%);
+}
+
+.bg-magic-gradient {
+  background: linear-gradient(135deg, #7C47E8 0%, #9361F4 55%, #C673EC 100%);
+}
+
+.bg-gold-gradient {
+  background: linear-gradient(135deg, #E6A93B 0%, #F3BC54 55%, #FAD37F 100%);
+}
+
+.bg-xp-bar-gradient {
+  background: linear-gradient(90deg, #5D9BFF 0%, #9361F4 65%, #E58BEF 100%);
+}
+
+.glass-dark {
+  background: rgba(22, 16, 75, 0.62);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}

@@ -1,0 +1,400 @@
+import React, { useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { CheckCircle2, Mail } from 'lucide-react';
+import { authApi } from '../../api/endpoints';
+import { extractErrorMessage } from '../../api/client';
+import { useAuth } from '../../auth/AuthContext';
+import { useToast } from '../../components/ui/ToastContext';
+import { SkillCraftLogo } from '../../components/brand/SkillCraftLogo';
+import { Button, FormField, inputClassName } from '../../components/ui/Primitives';
+
+function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
+  return (
+    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center bg-dark-fantasy px-4 py-12">
+      <div className="w-full max-w-md rounded-3xl border border-white/15 bg-white p-7 shadow-2xl sm:p-9">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <SkillCraftLogo variant="stacked" size="sm" to="/" />
+          <h1 className="mt-4 font-display text-xl text-indigo-900">{title}</h1>
+          <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function LoginPage() {
+  const { login } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const me = await login(email, password);
+      showToast(`Welcome back, ${me.displayName}!`, 'success');
+      if (me.role === 'ADMIN') navigate('/admin');
+      else if (me.role === 'INSTRUCTOR') {
+        navigate(me.instructorApprovalStatus === 'APPROVED' ? '/instructor' : '/instructor/status');
+      } else {
+        navigate('/student');
+      }
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Invalid email or password.'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell title="Welcome Back" subtitle="Sign in to continue your SkillCraft adventure.">
+      <form onSubmit={onSubmit} className="space-y-4">
+        {error && (
+          <div className="rounded-xl border border-danger-500/30 bg-danger-100 px-3.5 py-2.5 text-xs font-semibold text-danger-600">
+            {error}
+          </div>
+        )}
+        <FormField label="Email Address">
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={inputClassName}
+            placeholder="adventurer@example.com"
+          />
+        </FormField>
+        <FormField label="Password">
+          <input
+            type="password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={inputClassName}
+            placeholder="••••••••"
+          />
+        </FormField>
+        <div className="flex justify-end">
+          <Link to="/forgot-password" className="text-xs font-semibold text-violet-600 hover:underline">
+            Forgot password?
+          </Link>
+        </div>
+        <Button type="submit" size="lg" className="w-full" loading={loading}>
+          Sign In
+        </Button>
+      </form>
+      <div className="mt-6 space-y-2 border-t border-surface-border pt-5 text-center text-xs text-ink-muted">
+        <p>
+          New learner?{' '}
+          <Link to="/register" className="font-bold text-violet-600 hover:underline">
+            Create Student Account
+          </Link>
+        </p>
+        <p>
+          Want to teach?{' '}
+          <Link to="/register/instructor" className="font-bold text-purple-800 hover:underline">
+            Apply as Instructor
+          </Link>
+        </p>
+      </div>
+    </AuthShell>
+  );
+}
+
+export function RegisterPage({ role }: { role: 'STUDENT' | 'INSTRUCTOR' }) {
+  const { showToast } = useToast();
+  const [displayName, setDisplayName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [passwordConfirmation, setPasswordConfirmation] = useState('');
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (password !== passwordConfirmation) {
+      setError('Password confirmation does not match.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const payload = { displayName, email, password, passwordConfirmation };
+      if (role === 'INSTRUCTOR') await authApi.registerInstructor(payload);
+      else await authApi.registerStudent(payload);
+      setDone(true);
+      showToast('Account created! Please check your email to verify.', 'success');
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (done) {
+    return (
+      <AuthShell title="Verify Your Email" subtitle="One quick step before your adventure begins.">
+        <div className="space-y-4 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-600">
+            <Mail className="h-7 w-7" />
+          </div>
+          <p className="text-sm text-ink-secondary">
+            We sent a verification token to <strong>{email}</strong>.
+            {role === 'INSTRUCTOR' &&
+              ' After verifying your email, an administrator will review your instructor application.'}
+          </p>
+          <Link to="/verify-email" className="block">
+            <Button className="w-full">Enter Verification Token</Button>
+          </Link>
+        </div>
+      </AuthShell>
+    );
+  }
+
+  return (
+    <AuthShell
+      title={role === 'INSTRUCTOR' ? 'Become an Instructor' : 'Start Your Adventure'}
+      subtitle={
+        role === 'INSTRUCTOR'
+          ? 'Apply to craft gamified courses on SkillCraft.'
+          : 'Create your free SkillCraft learner account.'
+      }
+    >
+      <form onSubmit={onSubmit} className="space-y-4">
+        {error && (
+          <div className="rounded-xl border border-danger-500/30 bg-danger-100 px-3.5 py-2.5 text-xs font-semibold text-danger-600">
+            {error}
+          </div>
+        )}
+        <FormField label="Full Display Name">
+          <input
+            type="text"
+            required
+            maxLength={120}
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            className={inputClassName}
+            placeholder="Alex Rivera"
+          />
+        </FormField>
+        <FormField label="Email Address">
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={inputClassName}
+            placeholder="alex@example.com"
+          />
+        </FormField>
+        <FormField label="Password" hint="Minimum 8 characters">
+          <input
+            type="password"
+            required
+            minLength={8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={inputClassName}
+          />
+        </FormField>
+        <FormField label="Confirm Password">
+          <input
+            type="password"
+            required
+            minLength={8}
+            value={passwordConfirmation}
+            onChange={(e) => setPasswordConfirmation(e.target.value)}
+            className={inputClassName}
+          />
+        </FormField>
+        <Button type="submit" variant={role === 'STUDENT' ? 'gold' : 'primary'} size="lg" className="w-full" loading={loading}>
+          {role === 'INSTRUCTOR' ? 'Submit Instructor Application' : 'Create Account'}
+        </Button>
+      </form>
+      <p className="mt-5 text-center text-xs text-ink-muted">
+        Already have an account?{' '}
+        <Link to="/login" className="font-bold text-violet-600 hover:underline">
+          Sign In
+        </Link>
+      </p>
+    </AuthShell>
+  );
+}
+
+export function VerifyEmailPage() {
+  const [params] = useSearchParams();
+  const [token, setToken] = useState(params.get('token') ?? '');
+  const [verified, setVerified] = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      await authApi.verifyEmail(token.trim());
+      setVerified(true);
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell title="Email Verification" subtitle="Paste the verification token from your email.">
+      {verified ? (
+        <div className="space-y-4 text-center">
+          <CheckCircle2 className="mx-auto h-12 w-12 text-success-600" />
+          <p className="text-sm font-semibold text-ink-primary">Your email has been verified!</p>
+          <Link to="/login" className="block">
+            <Button variant="gold" className="w-full">Proceed to Sign In</Button>
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={onSubmit} className="space-y-4">
+          {error && (
+            <div className="rounded-xl border border-danger-500/30 bg-danger-100 px-3.5 py-2.5 text-xs font-semibold text-danger-600">
+              {error}
+            </div>
+          )}
+          <FormField label="Verification Token">
+            <input
+              type="text"
+              required
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              className={inputClassName}
+              placeholder="Paste token..."
+            />
+          </FormField>
+          <Button type="submit" className="w-full" loading={loading}>
+            Verify Email
+          </Button>
+        </form>
+      )}
+    </AuthShell>
+  );
+}
+
+export function ForgotPasswordPage() {
+  const [email, setEmail] = useState('');
+  const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      await authApi.forgotPassword(email);
+      setSent(true);
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell title="Password Recovery" subtitle="Request a 1-hour single-use password reset token.">
+      {sent ? (
+        <div className="space-y-4 text-center">
+          <p className="text-sm text-ink-secondary">
+            If an eligible account exists for <strong>{email}</strong>, a recovery link has been dispatched.
+          </p>
+          <Link to="/reset-password" className="block">
+            <Button className="w-full">Enter Reset Token</Button>
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={onSubmit} className="space-y-4">
+          {error && (
+            <div className="rounded-xl border border-danger-500/30 bg-danger-100 px-3.5 py-2.5 text-xs font-semibold text-danger-600">
+              {error}
+            </div>
+          )}
+          <FormField label="Account Email">
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className={inputClassName}
+            />
+          </FormField>
+          <Button type="submit" className="w-full" loading={loading}>
+            Send Reset Link
+          </Button>
+        </form>
+      )}
+    </AuthShell>
+  );
+}
+
+export function ResetPasswordPage() {
+  const [params] = useSearchParams();
+  const [token, setToken] = useState(params.get('token') ?? '');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      await authApi.resetPassword({ token: token.trim(), newPassword, confirmNewPassword });
+      setDone(true);
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell title="Reset Password" subtitle="Choose a strong new password for your account.">
+      {done ? (
+        <div className="space-y-4 text-center">
+          <CheckCircle2 className="mx-auto h-12 w-12 text-success-600" />
+          <p className="text-sm font-semibold text-ink-primary">Password updated! All prior sessions were revoked.</p>
+          <Link to="/login" className="block">
+            <Button variant="gold" className="w-full">Sign In Now</Button>
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={onSubmit} className="space-y-4">
+          {error && (
+            <div className="rounded-xl border border-danger-500/30 bg-danger-100 px-3.5 py-2.5 text-xs font-semibold text-danger-600">
+              {error}
+            </div>
+          )}
+          <FormField label="Reset Token">
+            <input type="text" required value={token} onChange={(e) => setToken(e.target.value)} className={inputClassName} />
+          </FormField>
+          <FormField label="New Password">
+            <input type="password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className={inputClassName} />
+          </FormField>
+          <FormField label="Confirm New Password">
+            <input type="password" required minLength={8} value={confirmNewPassword} onChange={(e) => setConfirmNewPassword(e.target.value)} className={inputClassName} />
+          </FormField>
+          <Button type="submit" className="w-full" loading={loading}>
+            Update Password
+          </Button>
+        </form>
+      )}
+    </AuthShell>
+  );
+}
