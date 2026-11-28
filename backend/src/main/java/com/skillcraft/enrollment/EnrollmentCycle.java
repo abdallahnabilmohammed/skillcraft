@@ -69,6 +69,30 @@ public class EnrollmentCycle {
         this.startedAt = now;
     }
 
+    public int claimModelSlot(byte slot) {
+        switch (slot) {
+            case 1 -> this.usedModelSlot1 = true;
+            case 2 -> this.usedModelSlot2 = true;
+            case 3 -> this.usedModelSlot3 = true;
+            default -> throw new IllegalArgumentException("Invalid Final Boss model slot: " + slot);
+        }
+        int used = (this.usedModelSlot1 ? 1 : 0)
+                + (this.usedModelSlot2 ? 1 : 0)
+                + (this.usedModelSlot3 ? 1 : 0);
+        this.finalBossAttemptsUsed = (byte) used;
+        return used;
+    }
+
+    public void markPassed(Instant now) {
+        this.status = EnrollmentCycleStatus.PASSED;
+        this.endedAt = now.isBefore(this.startedAt) ? this.startedAt : now;
+    }
+
+    public void markFailedReset(Instant now) {
+        this.status = EnrollmentCycleStatus.FAILED_RESET;
+        this.endedAt = now.isBefore(this.startedAt) ? this.startedAt : now;
+    }
+
     public Long getId() { return id; }
     public Enrollment getEnrollment() { return enrollment; }
     public int getCycleNumber() { return cycleNumber; }

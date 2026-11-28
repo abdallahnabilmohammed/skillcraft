@@ -159,6 +159,38 @@ public class Enrollment {
         recalculateProgress(totalRequiredLessonXp, now);
     }
 
+    /**
+     * P3-C3 & Rev 3 Decision 4: Permanently completes the enrollment, locks all grades,
+     * and records completion snapshots. Protected thereafter by TR_enrollments_protect_completed.
+     */
+    public void completeCourse(Long versionId, int totalCompletedXp, Long passingBossAttemptId, Instant now) {
+        Instant effectiveCompletedAt = (this.startedAt != null && now.isBefore(this.startedAt))
+                ? this.startedAt
+                : now;
+        this.status = EnrollmentStatus.COMPLETED;
+        this.currentCourseXp = totalCompletedXp;
+        this.progressPercentage = HUNDRED;
+        this.finalBossUnlocked = false;
+        this.gradesLocked = true;
+        this.completedAt = effectiveCompletedAt;
+        this.completedCourseVersionId = versionId;
+        this.completedCourseXp = totalCompletedXp;
+        this.completedFinalBossAttemptId = passingBossAttemptId;
+        this.updatedAt = effectiveCompletedAt;
+    }
+
+    /**
+     * FR-EXAM-09..10: Resets active course progress upon 3rd Final Boss failure.
+     * Must be called AFTER Cycle N+1 has been inserted and flushed in enrollment_cycles.
+     */
+    public void resetForNewCycle(int nextCycleNumber, Instant now) {
+        this.activeCycleNumber = nextCycleNumber;
+        this.currentCourseXp = 0;
+        this.progressPercentage = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        this.finalBossUnlocked = false;
+        this.updatedAt = now;
+    }
+
     public void recalculateProgress(int totalRequiredLessonXp, Instant now) {
         if (totalRequiredLessonXp <= 0) {
             this.progressPercentage = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
