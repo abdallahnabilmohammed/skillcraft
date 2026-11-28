@@ -1,0 +1,11 @@
+package com.skillcraft.enrollment;
+
+public enum EnrollmentHistoryEventType {
+    REQUESTED,
+    CANCELLED_BY_STUDENT,
+    APPROVED,
+    REJECTED_BY_INSTRUCTOR,
+    AUTO_REJECTED_COURSE_UNPUBLISHED,
+    AUTO_REJECTED_INSTRUCTOR_DEACTIVATED,
+    UNENROLLED
+}

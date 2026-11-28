@@ -16,6 +16,9 @@ public interface CourseVersionRepository extends JpaRepository<CourseVersion, Lo
     @EntityGraph(attributePaths = {"course", "course.instructor", "category", "courseImageMedia", "reviewedByAdmin"})
     Optional<CourseVersion> findDetailedById(Long id);
 
+    @EntityGraph(attributePaths = {"course", "category", "courseImageMedia"})
+    List<CourseVersion> findByIdIn(Collection<Long> ids);
+
     @EntityGraph(attributePaths = {"course", "course.instructor", "category", "courseImageMedia", "reviewedByAdmin"})
     Optional<CourseVersion> findDetailedByIdAndCourseId(Long id, Long courseId);
 
