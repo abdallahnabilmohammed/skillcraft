@@ -102,6 +102,12 @@ public class Course {
         this.updatedAt = now;
     }
 
+    public void updateRatingSummary(BigDecimal averageRating, int ratingCount, Instant now) {
+        this.averageRating = averageRating;
+        this.ratingCount = ratingCount;
+        this.updatedAt = now;
+    }
+
     public Long getId() { return id; }
     public User getInstructor() { return instructor; }
     public CoursePublicationStatus getPublicationStatus() { return publicationStatus; }

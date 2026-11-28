@@ -73,6 +73,13 @@ public class Notification {
         this.createdAt = createdAt;
     }
 
+    public void markRead(Instant now) {
+        if (!this.read) {
+            this.read = true;
+            this.readAt = now;
+        }
+    }
+
     public Long getId() { return id; }
     public User getRecipient() { return recipient; }
     public NotificationType getNotificationType() { return notificationType; }
