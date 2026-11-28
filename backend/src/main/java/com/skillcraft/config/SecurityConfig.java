@@ -59,6 +59,12 @@ public class SecurityConfig {
                                 "/api/v1/auth/password/reset",
                                 "/api/v1/me/email-change/verify"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/categories",
+                                "/api/v1/courses",
+                                "/api/v1/courses/*",
+                                "/api/v1/media/files/*"
+                        ).permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/auth/verify-email/pending").permitAll()
                         .anyRequest().authenticated()
                 )

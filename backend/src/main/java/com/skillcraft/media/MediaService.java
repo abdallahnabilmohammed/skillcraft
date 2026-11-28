@@ -1,5 +1,6 @@
 package com.skillcraft.media;
 
+import com.skillcraft.course.CourseVersionRepository;
 import com.skillcraft.exception.DomainExceptions;
 import com.skillcraft.security.SkillCraftPrincipal;
 import com.skillcraft.user.User;
@@ -26,15 +27,18 @@ public class MediaService {
     private final MediaValidationService validationService;
     private final FileStorageProvider storageProvider;
     private final MediaFileRepository mediaFileRepository;
+    private final CourseVersionRepository courseVersionRepository;
 
     public MediaService(
             MediaValidationService validationService,
             FileStorageProvider storageProvider,
-            MediaFileRepository mediaFileRepository
+            MediaFileRepository mediaFileRepository,
+            CourseVersionRepository courseVersionRepository
     ) {
         this.validationService = validationService;
         this.storageProvider = storageProvider;
         this.mediaFileRepository = mediaFileRepository;
+        this.courseVersionRepository = courseVersionRepository;
     }
 
     @Transactional
@@ -79,8 +83,22 @@ public class MediaService {
         MediaFile mediaFile = mediaFileRepository.findWithUploaderByPublicId(publicId)
                 .orElseThrow(() -> DomainExceptions.notFound("MEDIA_NOT_FOUND", "Media file not found."));
 
-        // Phase 5 authorization for PROFILE_IMAGE (FR-PROFILE-02: student profiles are private in v1)
-        if (mediaFile.getMediaCategory() == MediaCategory.PROFILE_IMAGE) {
+        if (mediaFile.getMediaCategory() == MediaCategory.COURSE_IMAGE) {
+            boolean isPublicPublishedCourseImage = courseVersionRepository.isPublicPublishedCourseImage(mediaFile.getId());
+            if (!isPublicPublishedCourseImage) {
+                if (principal == null) {
+                    throw DomainExceptions.unauthorized("UNAUTHORIZED", "Authentication is required.");
+                }
+                boolean isOwner = mediaFile.getUploadedBy().getId().equals(principal.userId());
+                boolean isAdmin = principal.role() == UserRole.ADMIN;
+                if (!isOwner && !isAdmin) {
+                    throw DomainExceptions.forbidden("MEDIA_ACCESS_DENIED", "You do not have permission to access this file.");
+                }
+            }
+        } else if (mediaFile.getMediaCategory() == MediaCategory.PROFILE_IMAGE) {
+            if (principal == null) {
+                throw DomainExceptions.unauthorized("UNAUTHORIZED", "Authentication is required.");
+            }
             User uploader = mediaFile.getUploadedBy();
             boolean isOwner = uploader.getId().equals(principal.userId());
             boolean isAdmin = principal.role() == UserRole.ADMIN;
@@ -89,7 +107,10 @@ public class MediaService {
                 throw DomainExceptions.forbidden("MEDIA_ACCESS_DENIED", "You do not have permission to access this file.");
             }
         } else {
-            // Course media authorization will be expanded in Phases 6 & 8; restrict to owner/admin for now
+            // COURSE_VIDEO & LEARNING_MATERIAL: enrolled student authorization added in Phase 8; restrict to owner/admin now
+            if (principal == null) {
+                throw DomainExceptions.unauthorized("UNAUTHORIZED", "Authentication is required.");
+            }
             boolean isOwner = mediaFile.getUploadedBy().getId().equals(principal.userId());
             boolean isAdmin = principal.role() == UserRole.ADMIN;
             if (!isOwner && !isAdmin) {
