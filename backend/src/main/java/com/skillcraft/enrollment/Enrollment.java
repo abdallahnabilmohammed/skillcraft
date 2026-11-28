@@ -154,6 +154,11 @@ public class Enrollment {
         this.updatedAt = now;
     }
 
+    public void updateActiveProgress(int activeCourseXp, int totalRequiredLessonXp, Instant now) {
+        this.currentCourseXp = Math.max(0, activeCourseXp);
+        recalculateProgress(totalRequiredLessonXp, now);
+    }
+
     public void recalculateProgress(int totalRequiredLessonXp, Instant now) {
         if (totalRequiredLessonXp <= 0) {
             this.progressPercentage = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);

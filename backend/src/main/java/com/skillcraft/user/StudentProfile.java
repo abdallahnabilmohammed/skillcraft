@@ -62,6 +62,25 @@ public class StudentProfile {
         this.updatedAt = now;
     }
 
+    public void adjustCumulativeXp(long delta, Instant now) {
+        long next = this.cumulativeXp + delta;
+        if (next < 0L) {
+            next = 0L;
+        }
+        this.cumulativeXp = next;
+        this.updatedAt = now;
+    }
+
+    /**
+     * D8: Strictly numeric Profile Levels 1..21 (NULL before 1st completion; +1 per completed course capped at 21).
+     */
+    public void recordCompletedCourse(Instant now) {
+        this.completedCoursesCount++;
+        int cappedLevel = Math.min(this.completedCoursesCount, 21);
+        this.profileLevel = (byte) cappedLevel;
+        this.updatedAt = now;
+    }
+
     public Long getUserId() { return userId; }
     public User getUser() { return user; }
     public MediaFile getAvatarMedia() { return avatarMedia; }

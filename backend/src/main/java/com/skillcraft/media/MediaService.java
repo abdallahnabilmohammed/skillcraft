@@ -28,17 +28,20 @@ public class MediaService {
     private final FileStorageProvider storageProvider;
     private final MediaFileRepository mediaFileRepository;
     private final CourseVersionRepository courseVersionRepository;
+    private final CourseMediaAuthorizationService courseMediaAuthService;
 
     public MediaService(
             MediaValidationService validationService,
             FileStorageProvider storageProvider,
             MediaFileRepository mediaFileRepository,
-            CourseVersionRepository courseVersionRepository
+            CourseVersionRepository courseVersionRepository,
+            CourseMediaAuthorizationService courseMediaAuthService
     ) {
         this.validationService = validationService;
         this.storageProvider = storageProvider;
         this.mediaFileRepository = mediaFileRepository;
         this.courseVersionRepository = courseVersionRepository;
+        this.courseMediaAuthService = courseMediaAuthService;
     }
 
     @Transactional
@@ -106,15 +109,28 @@ public class MediaService {
             if (!isOwner && !isAdmin && !isInstructorAvatar) {
                 throw DomainExceptions.forbidden("MEDIA_ACCESS_DENIED", "You do not have permission to access this file.");
             }
-        } else {
-            // COURSE_VIDEO & LEARNING_MATERIAL: enrolled student authorization added in Phase 8; restrict to owner/admin now
+        } else if (mediaFile.getMediaCategory() == MediaCategory.COURSE_VIDEO) {
             if (principal == null) {
                 throw DomainExceptions.unauthorized("UNAUTHORIZED", "Authentication is required.");
             }
             boolean isOwner = mediaFile.getUploadedBy().getId().equals(principal.userId());
             boolean isAdmin = principal.role() == UserRole.ADMIN;
-            if (!isOwner && !isAdmin) {
-                throw DomainExceptions.forbidden("MEDIA_ACCESS_DENIED", "You do not have permission to access this file.");
+            boolean isEnrolledStudent = principal.role() == UserRole.STUDENT
+                    && courseMediaAuthService.canStudentAccessCourseVideo(principal.userId(), mediaFile.getId());
+            if (!isOwner && !isAdmin && !isEnrolledStudent) {
+                throw DomainExceptions.forbidden("MEDIA_ACCESS_DENIED", "You do not have permission to access this video.");
+            }
+        } else {
+            // LEARNING_MATERIAL
+            if (principal == null) {
+                throw DomainExceptions.unauthorized("UNAUTHORIZED", "Authentication is required.");
+            }
+            boolean isOwner = mediaFile.getUploadedBy().getId().equals(principal.userId());
+            boolean isAdmin = principal.role() == UserRole.ADMIN;
+            boolean isEnrolledStudent = principal.role() == UserRole.STUDENT
+                    && courseMediaAuthService.canStudentAccessLearningMaterial(principal.userId(), mediaFile.getId());
+            if (!isOwner && !isAdmin && !isEnrolledStudent) {
+                throw DomainExceptions.forbidden("MEDIA_ACCESS_DENIED", "You do not have permission to access this learning material.");
             }
         }
 
