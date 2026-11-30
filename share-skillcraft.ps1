@@ -1,6 +1,11 @@
 $ErrorActionPreference = "Stop"
 
 $rootDir = $PSScriptRoot
+$logsDir = Join-Path $rootDir ".logs"
+if (-not (Test-Path $logsDir)) {
+    New-Item -ItemType Directory -Path $logsDir -Force | Out-Null
+}
+
 $env:Path = [Environment]::GetEnvironmentVariable("Path", "User") + ";" + [Environment]::GetEnvironmentVariable("Path", "Machine")
 
 $cfCmd = Get-Command cloudflared -ErrorAction SilentlyContinue
@@ -12,15 +17,78 @@ $cfExe = if ($cfCmd) {
     throw "cloudflared is not installed. Please install cloudflared first."
 }
 
-# Ensure SkillCraft local services (Mailpit + Backend + Frontend) are running first
-& (Join-Path $rootDir "start-skillcraft.ps1")
+# 1. Ensure SkillCraft local services (Mailpit + Backend + Frontend) are running silently in background
+& (Join-Path $rootDir "start-skillcraft.ps1") -NoBrowser
+
+# 2. Stop any previous/stale cloudflared tunnel so we always get a fresh active URL
+Get-Process cloudflared -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Milliseconds 400
+
+$cfOutLog = Join-Path $logsDir "cloudflared.out.log"
+$cfErrLog = Join-Path $logsDir "cloudflared.err.log"
+$urlFile  = Join-Path $logsDir "tunnel-url.txt"
+Remove-Item $cfOutLog, $cfErrLog, $urlFile -Force -ErrorAction SilentlyContinue
 
 Write-Host ""
-Write-Host "====================================================" -ForegroundColor Magenta
-Write-Host "   Opening Public Cloudflare Quick Tunnel..." -ForegroundColor Yellow
-Write-Host "   Keep this window OPEN while friends are testing!" -ForegroundColor White
-Write-Host "   Press Ctrl+C or close window to stop sharing." -ForegroundColor Gray
-Write-Host "====================================================" -ForegroundColor Magenta
-Write-Host ""
+Write-Host "Opening Public Cloudflare Quick Tunnel in background..." -ForegroundColor Yellow
 
-& $cfExe tunnel --url http://127.0.0.1:5173
+Start-Process -FilePath $cfExe `
+    -ArgumentList @("tunnel", "--url", "http://127.0.0.1:5173") `
+    -WindowStyle Hidden `
+    -RedirectStandardOutput $cfOutLog `
+    -RedirectStandardError $cfErrLog | Out-Null
+
+# 3. Wait for the generated https://*.trycloudflare.com URL to appear in logs
+$tunnelUrl = $null
+for ($i = 0; $i -lt 45; $i++) {
+    foreach ($logFile in @($cfErrLog, $cfOutLog)) {
+        if (Test-Path $logFile) {
+            $content = Get-Content -Path $logFile -Raw -ErrorAction SilentlyContinue
+            if ($content -match "https://[a-z0-9-]+\.trycloudflare\.com") {
+                $tunnelUrl = $Matches[0]
+                break
+            }
+        }
+    }
+    if ($tunnelUrl) { break }
+    Start-Sleep -Milliseconds 500
+}
+
+if (-not $tunnelUrl) {
+    throw "Cloudflare Tunnel did not produce a URL in time. Check .logs\cloudflared.err.log"
+}
+
+# Wait briefly for edge tunnel registration
+for ($i = 0; $i -lt 20; $i++) {
+    $content = Get-Content -Path $cfErrLog -Raw -ErrorAction SilentlyContinue
+    if ($content -match "Registered tunnel connection") {
+        break
+    }
+    Start-Sleep -Milliseconds 500
+}
+
+# Save URL & copy to clipboard
+Set-Content -Path $urlFile -Value $tunnelUrl -Encoding UTF8
+try {
+    Set-Clipboard -Value $tunnelUrl
+    $copied = $true
+} catch {
+    $copied = $false
+}
+
+Write-Host ""
+Write-Host "============================================================" -ForegroundColor Magenta
+Write-Host "   PUBLIC SKILLCRAFT LINK IS LIVE (RUNNING IN BACKGROUND)" -ForegroundColor Yellow
+Write-Host "============================================================" -ForegroundColor Magenta
+Write-Host ""
+Write-Host "  Share URL:     $tunnelUrl" -ForegroundColor Green
+if ($copied) {
+    Write-Host "  Clipboard:     Copied automatically! (Just press Ctrl+V)" -ForegroundColor Cyan
+}
+Write-Host "  Saved In:      .logs\tunnel-url.txt" -ForegroundColor Gray
+Write-Host "  Mailpit Inbox: http://localhost:8025" -ForegroundColor White
+Write-Host ""
+Write-Host "  You can safely CLOSE this window now." -ForegroundColor White
+Write-Host "  All services & tunnel keep running in the background." -ForegroundColor White
+Write-Host "  To stop everything later, run: stop-skillcraft.bat" -ForegroundColor Gray
+Write-Host "============================================================" -ForegroundColor Magenta

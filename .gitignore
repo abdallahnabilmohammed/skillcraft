@@ -28,6 +28,9 @@ frontend/.vite/
 *.tsbuildinfo
 npm-debug.log*
 
+# Local Runtime Logs & Launcher State
+.logs/
+
 # IDEs & OS
 .idea/
 *.iml
