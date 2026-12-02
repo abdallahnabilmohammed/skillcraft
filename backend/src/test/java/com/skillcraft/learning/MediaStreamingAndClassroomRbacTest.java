@@ -132,7 +132,41 @@ class MediaStreamingAndClassroomRbacTest {
         mockMvc.perform(get("/api/v1/media/files/" + publicId)
                         .with(authentication(authFor(10L, UserRole.STUDENT, null))))
                 .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, org.hamcrest.Matchers.containsString("no-store")))
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, org.hamcrest.Matchers.containsString("attachment")))
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, org.hamcrest.Matchers.containsString("slides.pdf")));
+    }
+
+    @Test
+    void malformedRangeReturns416AndPublishedCoverImageUsesPublicCacheControlPerM56AndM57() throws Exception {
+        UUID videoId = UUID.randomUUID();
+        byte[] payload = "0123456789".getBytes(StandardCharsets.UTF_8);
+        User uploader = new User("inst@example.com", "hash", "Prof", UserRole.INSTRUCTOR, Instant.now());
+        MediaFile videoMeta = new MediaFile(
+                videoId, StorageProviderType.LOCAL, "course_video/v.mp4", MediaCategory.COURSE_VIDEO,
+                "lesson1.mp4", "video/mp4", "mp4", payload.length, "a".repeat(64), uploader, Instant.now()
+        );
+        when(mediaService.loadAuthorized(eq(videoId), any()))
+                .thenReturn(new MediaService.MediaDownload(videoMeta, new ByteArrayResource(payload), false));
+
+        mockMvc.perform(get("/api/v1/media/files/" + videoId)
+                        .header(HttpHeaders.RANGE, "bytes=not-a-valid-range")
+                        .with(authentication(authFor(10L, UserRole.STUDENT, null))))
+                .andExpect(status().isRequestedRangeNotSatisfiable())
+                .andExpect(header().string(HttpHeaders.CONTENT_RANGE, "bytes */10"));
+
+        UUID coverId = UUID.randomUUID();
+        byte[] img = new byte[]{1, 2, 3, 4};
+        MediaFile coverMeta = new MediaFile(
+                coverId, StorageProviderType.LOCAL, "course_image/c.png", MediaCategory.COURSE_IMAGE,
+                "cover.png", "image/png", "png", img.length, "c".repeat(64), uploader, Instant.now()
+        );
+        when(mediaService.loadAuthorized(eq(coverId), any()))
+                .thenReturn(new MediaService.MediaDownload(coverMeta, new ByteArrayResource(img), true));
+
+        mockMvc.perform(get("/api/v1/media/files/" + coverId))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, org.hamcrest.Matchers.containsString("public")))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, org.hamcrest.Matchers.containsString("max-age=86400")));
     }
 }

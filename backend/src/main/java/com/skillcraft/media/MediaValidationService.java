@@ -7,6 +7,8 @@ import java.io.InputStream;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import org.apache.tika.Tika;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -14,9 +16,13 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class MediaValidationService {
 
-    private static final long MAX_IMAGE_BYTES = 5L * 1024L * 1024L;       // 5 MB
-    private static final long MAX_VIDEO_BYTES = 500L * 1024L * 1024L;     // 500 MB
-    private static final long MAX_MATERIAL_BYTES = 25L * 1024L * 1024L;   // 25 MB
+    public static final long MAX_IMAGE_BYTES = 5L * 1024L * 1024L;       // 5 MB
+    public static final long MAX_VIDEO_BYTES = 500L * 1024L * 1024L;     // 500 MB
+    public static final long MAX_MATERIAL_BYTES = 25L * 1024L * 1024L;   // 25 MB
+    private static final int MAX_OOXML_ZIP_ENTRIES = 2_000;
+
+    private static final String DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    private static final String PPTX_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
     private static final Map<String, Set<String>> IMAGE_MIME_BY_EXT = Map.of(
             "jpg", Set.of("image/jpeg"),
@@ -32,8 +38,8 @@ public class MediaValidationService {
 
     private static final Map<String, Set<String>> MATERIAL_MIME_BY_EXT = Map.of(
             "pdf", Set.of("application/pdf"),
-            "docx", Set.of("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/zip", "application/x-tika-ooxml"),
-            "pptx", Set.of("application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/zip", "application/x-tika-ooxml"),
+            "docx", Set.of(DOCX_MIME, "application/zip", "application/x-tika-ooxml"),
+            "pptx", Set.of(PPTX_MIME, "application/zip", "application/x-tika-ooxml"),
             "zip", Set.of("application/zip")
     );
 
@@ -73,9 +79,10 @@ public class MediaValidationService {
             );
         }
 
+        // M5.4: Inspect pure magic bytes without filename hints to prevent extension-spoofing
         String detectedMime;
         try (InputStream is = new BufferedInputStream(file.getInputStream())) {
-            detectedMime = tika.detect(is, originalName).toLowerCase(Locale.ROOT);
+            detectedMime = tika.detect(is).toLowerCase(Locale.ROOT);
         } catch (IOException ex) {
             throw DomainExceptions.badRequest("UNREADABLE_FILE", "Could not inspect uploaded file.");
         }
@@ -87,7 +94,61 @@ public class MediaValidationService {
             );
         }
 
-        return new ValidatedMedia(originalName, ext, detectedMime, file.getSize());
+        // M5.4: Verify real OOXML archive structure for .docx and .pptx (blocks arbitrary renamed ZIP/JAR files)
+        String resolvedMime = detectedMime;
+        if ("docx".equals(ext)) {
+            verifyOoxmlStructure(file, "word/document.xml", ext);
+            resolvedMime = DOCX_MIME;
+        } else if ("pptx".equals(ext)) {
+            verifyOoxmlStructure(file, "ppt/presentation.xml", ext);
+            resolvedMime = PPTX_MIME;
+        }
+
+        return new ValidatedMedia(originalName, ext, resolvedMime, file.getSize());
+    }
+
+    private void verifyOoxmlStructure(MultipartFile file, String requiredPart, String ext) {
+        boolean hasContentTypes = false;
+        boolean hasRequiredPart = false;
+        int entryCount = 0;
+
+        try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(file.getInputStream()))) {
+            ZipEntry entry;
+            while ((entry = zis.getNextEntry()) != null) {
+                entryCount++;
+                if (entryCount > MAX_OOXML_ZIP_ENTRIES) {
+                    throw DomainExceptions.badRequest(
+                            "INVALID_FILE_CONTENT",
+                            "Uploaded ." + ext + " archive exceeds maximum permitted internal entry count."
+                    );
+                }
+                String name = entry.getName();
+                if (name == null || name.contains("..") || name.startsWith("/") || name.startsWith("\\")) {
+                    throw DomainExceptions.badRequest(
+                            "INVALID_FILE_CONTENT",
+                            "Uploaded ." + ext + " archive contains unsafe internal paths."
+                    );
+                }
+                if ("[Content_Types].xml".equals(name)) {
+                    hasContentTypes = true;
+                } else if (requiredPart.equals(name)) {
+                    hasRequiredPart = true;
+                }
+                zis.closeEntry();
+            }
+        } catch (IOException ex) {
+            throw DomainExceptions.badRequest(
+                    "INVALID_FILE_CONTENT",
+                    "Uploaded ." + ext + " file is not a valid OOXML document."
+            );
+        }
+
+        if (!hasContentTypes || !hasRequiredPart) {
+            throw DomainExceptions.badRequest(
+                    "INVALID_FILE_CONTENT",
+                    "Uploaded file is not a valid ." + ext + " document."
+            );
+        }
     }
 
     private static String sanitizeFilename(String rawName) {

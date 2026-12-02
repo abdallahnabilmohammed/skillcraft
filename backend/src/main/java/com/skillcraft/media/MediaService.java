@@ -17,6 +17,8 @@ import java.util.UUID;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 @Service
@@ -65,6 +67,18 @@ public class MediaService {
             throw new IllegalStateException("Failed to store uploaded file.", ex);
         }
 
+        // M5.5: Delete stored file if the surrounding DB transaction rolls back (prevents orphaned files on disk)
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status != TransactionSynchronization.STATUS_COMMITTED) {
+                        storageProvider.deleteQuietly(storageKey);
+                    }
+                }
+            });
+        }
+
         MediaFile mediaFile = new MediaFile(
                 publicId,
                 storageProvider.getProviderType(),
@@ -78,7 +92,14 @@ public class MediaService {
                 uploader,
                 Instant.now()
         );
-        return mediaFileRepository.save(mediaFile);
+        try {
+            return mediaFileRepository.save(mediaFile);
+        } catch (RuntimeException ex) {
+            if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+                storageProvider.deleteQuietly(storageKey);
+            }
+            throw ex;
+        }
     }
 
     @Transactional(readOnly = true)
@@ -86,15 +107,21 @@ public class MediaService {
         MediaFile mediaFile = mediaFileRepository.findWithUploaderByPublicId(publicId)
                 .orElseThrow(() -> DomainExceptions.notFound("MEDIA_NOT_FOUND", "Media file not found."));
 
+        boolean publiclyCacheable = false;
+
         if (mediaFile.getMediaCategory() == MediaCategory.COURSE_IMAGE) {
             boolean isPublicPublishedCourseImage = courseVersionRepository.isPublicPublishedCourseImage(mediaFile.getId());
-            if (!isPublicPublishedCourseImage) {
+            if (isPublicPublishedCourseImage) {
+                publiclyCacheable = true;
+            } else {
                 if (principal == null) {
                     throw DomainExceptions.unauthorized("UNAUTHORIZED", "Authentication is required.");
                 }
                 boolean isOwner = mediaFile.getUploadedBy().getId().equals(principal.userId());
                 boolean isAdmin = principal.role() == UserRole.ADMIN;
-                if (!isOwner && !isAdmin) {
+                boolean isEnrolledStudent = principal.role() == UserRole.STUDENT
+                        && courseMediaAuthService.canStudentAccessCourseImage(principal.userId(), mediaFile.getId());
+                if (!isOwner && !isAdmin && !isEnrolledStudent) {
                     throw DomainExceptions.forbidden("MEDIA_ACCESS_DENIED", "You do not have permission to access this file.");
                 }
             }
@@ -105,8 +132,10 @@ public class MediaService {
             User uploader = mediaFile.getUploadedBy();
             boolean isOwner = uploader.getId().equals(principal.userId());
             boolean isAdmin = principal.role() == UserRole.ADMIN;
-            boolean isInstructorAvatar = uploader.getRole() == UserRole.INSTRUCTOR;
-            if (!isOwner && !isAdmin && !isInstructorAvatar) {
+            boolean isApprovedInstructorAvatar = courseMediaAuthService.isActiveApprovedInstructorAvatar(mediaFile.getId());
+            boolean isEnrolledStudentAvatarForInstructor = principal.role() == UserRole.INSTRUCTOR
+                    && courseMediaAuthService.canInstructorAccessStudentAvatar(principal.userId(), mediaFile.getId());
+            if (!isOwner && !isAdmin && !isApprovedInstructorAvatar && !isEnrolledStudentAvatarForInstructor) {
                 throw DomainExceptions.forbidden("MEDIA_ACCESS_DENIED", "You do not have permission to access this file.");
             }
         } else if (mediaFile.getMediaCategory() == MediaCategory.COURSE_VIDEO) {
@@ -135,9 +164,12 @@ public class MediaService {
         }
 
         Resource resource = storageProvider.loadAsResource(mediaFile.getStorageKey());
-        return new MediaDownload(mediaFile, resource);
+        return new MediaDownload(mediaFile, resource, publiclyCacheable);
     }
 
-    public record MediaDownload(MediaFile mediaFile, Resource resource) {
+    public record MediaDownload(MediaFile mediaFile, Resource resource, boolean publiclyCacheable) {
+        public MediaDownload(MediaFile mediaFile, Resource resource) {
+            this(mediaFile, resource, false);
+        }
     }
 }

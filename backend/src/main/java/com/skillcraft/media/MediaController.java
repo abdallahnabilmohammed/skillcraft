@@ -4,6 +4,7 @@ import com.skillcraft.security.SkillCraftPrincipal;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.core.io.InputStreamResource;
@@ -28,6 +29,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class MediaController {
 
     private static final long MAX_VIDEO_RANGE_CHUNK_BYTES = 2L * 1024L * 1024L; // 2 MB streaming chunk
+    private static final CacheControl PUBLIC_IMAGE_CACHE = CacheControl.maxAge(Duration.ofDays(1)).cachePublic();
+    private static final CacheControl PRIVATE_NO_STORE_CACHE = CacheControl.noStore().cachePrivate();
 
     private final MediaService mediaService;
 
@@ -46,12 +49,20 @@ public class MediaController {
         MediaFile meta = fileDownload.mediaFile();
         Resource resource = fileDownload.resource();
         MediaType contentType = MediaType.parseMediaType(meta.getMimeType());
+        long totalLength = resolveContentLength(resource, meta);
 
-        // HTTP Range streaming (206 Partial Content) for uploaded COURSE_VIDEO (NFR-COMP-02..03)
+        // HTTP Range streaming (206 Partial Content) for uploaded COURSE_VIDEO (NFR-COMP-02..03 & M5.6)
         if (!download && meta.getMediaCategory() == MediaCategory.COURSE_VIDEO) {
-            List<HttpRange> ranges = headers.getRange();
+            List<HttpRange> ranges;
+            try {
+                ranges = headers.getRange();
+            } catch (IllegalArgumentException ex) {
+                return ResponseEntity.status(HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+                        .header(HttpHeaders.CONTENT_RANGE, "bytes */" + totalLength)
+                        .build();
+            }
+
             if (!ranges.isEmpty()) {
-                long totalLength = meta.getSizeBytes();
                 HttpRange range = ranges.get(0);
                 long start = range.getRangeStart(totalLength);
                 if (start >= totalLength) {
@@ -63,8 +74,18 @@ public class MediaController {
                 long rangeLength = Math.min(MAX_VIDEO_RANGE_CHUNK_BYTES, requestedEnd - start + 1);
                 long effectiveEnd = start + rangeLength - 1;
 
+                // M5.6: Guarantee stream closure if skipNBytes fails (zero file-descriptor leak)
                 InputStream rawStream = resource.getInputStream();
-                rawStream.skipNBytes(start);
+                try {
+                    rawStream.skipNBytes(start);
+                } catch (Throwable ex) {
+                    try {
+                        rawStream.close();
+                    } catch (IOException suppressed) {
+                        ex.addSuppressed(suppressed);
+                    }
+                    throw ex;
+                }
                 Resource boundedResource = new InputStreamResource(new BoundedInputStream(rawStream, rangeLength));
 
                 return ResponseEntity.status(HttpStatus.PARTIAL_CONTENT)
@@ -72,15 +93,18 @@ public class MediaController {
                         .contentLength(rangeLength)
                         .header(HttpHeaders.ACCEPT_RANGES, "bytes")
                         .header(HttpHeaders.CONTENT_RANGE, "bytes " + start + "-" + effectiveEnd + "/" + totalLength)
-                        .cacheControl(CacheControl.noStore())
+                        .cacheControl(PRIVATE_NO_STORE_CACHE)
                         .body(boundedResource);
             }
         }
 
+        // M5.7: Allow public browser caching ONLY for immutable published public course covers
+        CacheControl cacheControl = fileDownload.publiclyCacheable() ? PUBLIC_IMAGE_CACHE : PRIVATE_NO_STORE_CACHE;
+
         ResponseEntity.BodyBuilder builder = ResponseEntity.ok()
                 .contentType(contentType)
-                .contentLength(meta.getSizeBytes())
-                .cacheControl(CacheControl.noStore());
+                .contentLength(totalLength)
+                .cacheControl(cacheControl);
 
         if (meta.getMediaCategory() == MediaCategory.COURSE_VIDEO) {
             builder.header(HttpHeaders.ACCEPT_RANGES, "bytes");
@@ -96,6 +120,18 @@ public class MediaController {
         }
 
         return builder.body(resource);
+    }
+
+    private static long resolveContentLength(Resource resource, MediaFile meta) {
+        try {
+            long actual = resource.contentLength();
+            if (actual > 0) {
+                return actual;
+            }
+        } catch (IOException ignored) {
+            // Fall back to DB metadata size
+        }
+        return meta.getSizeBytes();
     }
 
     private static final class BoundedInputStream extends InputStream {
