@@ -50,12 +50,6 @@ export function ClassroomPage() {
   const activeLesson =
     classroom?.lessons.find((l) => l.lessonKey === selectedLessonKey) ?? classroom?.lessons[0] ?? null;
 
-  useEffect(() => {
-    if (classroom && !selectedLessonKey && classroom.lessons.length > 0) {
-      setSelectedLessonKey(classroom.lessons[0].lessonKey);
-    }
-  }, [classroom, selectedLessonKey]);
-
   const stopVideoHeartbeat = () => {
     if (heartbeatIntervalRef.current) {
       window.clearInterval(heartbeatIntervalRef.current);

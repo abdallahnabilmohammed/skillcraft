@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -93,16 +93,12 @@ export function CourseBuilderPage() {
   const [questionsDraft, setQuestionsDraft] = useState<QuestionDraftInput[]>([]);
   const [exercisePassCount, setExercisePassCount] = useState(1);
 
-  // Final Boss config state (H9.1: synced from server config so inputs remain editable)
-  const [bossQPerModel, setBossQPerModel] = useState(5);
-  const [bossPassPct, setBossPassPct] = useState(70);
-
-  useEffect(() => {
-    if (version?.finalBossConfig) {
-      setBossQPerModel(version.finalBossConfig.questionsPerModel);
-      setBossPassPct(Number(version.finalBossConfig.passingPercentage));
-    }
-  }, [version?.finalBossConfig]);
+  // Final Boss config draft state (H9.1: derived from server config unless actively edited)
+  const [bossQDraft, setBossQDraft] = useState<number | null>(null);
+  const [bossPassDraft, setBossPassDraft] = useState<number | null>(null);
+  const bossQPerModel = bossQDraft ?? version?.finalBossConfig?.questionsPerModel ?? 5;
+  const bossPassPct =
+    bossPassDraft ?? (version?.finalBossConfig ? Number(version.finalBossConfig.passingPercentage) : 70);
 
   // Material upload state
   const [materialTitle, setMaterialTitle] = useState('');
@@ -253,6 +249,8 @@ export function CourseBuilderPage() {
   const bossConfigMutation = useMutation({
     mutationFn: () => instructorApi.upsertBossConfig(cId, vId, bossQPerModel, bossPassPct),
     onSuccess: () => {
+      setBossQDraft(null);
+      setBossPassDraft(null);
       invalidate();
       showToast('Final Boss configuration saved!', 'success');
     },
@@ -650,7 +648,7 @@ export function CourseBuilderPage() {
                 type="number"
                 min={1}
                 value={bossQPerModel}
-                onChange={(e) => setBossQPerModel(Number(e.target.value))}
+                onChange={(e) => setBossQDraft(Number(e.target.value))}
                 className="w-32 rounded-xl border border-surface-border-strong bg-white px-3 py-2 text-sm"
               />
             </FormField>
@@ -660,7 +658,7 @@ export function CourseBuilderPage() {
                 min={1}
                 max={100}
                 value={bossPassPct}
-                onChange={(e) => setBossPassPct(Number(e.target.value))}
+                onChange={(e) => setBossPassDraft(Number(e.target.value))}
                 className="w-32 rounded-xl border border-surface-border-strong bg-white px-3 py-2 text-sm"
               />
             </FormField>

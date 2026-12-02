@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, CheckCheck, KeyRound, Mail, Upload, User as UserIcon } from 'lucide-react';
@@ -106,15 +106,10 @@ export function ProfileSettingsPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
 
-  const [displayName, setDisplayName] = useState(user?.displayName ?? '');
-  const [bio, setBio] = useState(user?.bio ?? '');
-
-  useEffect(() => {
-    if (user) {
-      setDisplayName(user.displayName);
-      setBio(user.bio ?? '');
-    }
-  }, [user]);
+  const [displayNameDraft, setDisplayNameDraft] = useState<string | null>(null);
+  const [bioDraft, setBioDraft] = useState<string | null>(null);
+  const displayName = displayNameDraft ?? user?.displayName ?? '';
+  const bio = bioDraft ?? user?.bio ?? '';
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
@@ -131,6 +126,8 @@ export function ProfileSettingsPage() {
         bio: user?.role === 'INSTRUCTOR' ? bio : undefined,
       }),
     onSuccess: () => {
+      setDisplayNameDraft(null);
+      setBioDraft(null);
       refreshProfile();
       showToast('Profile updated!', 'success');
     },
@@ -228,12 +225,12 @@ export function ProfileSettingsPage() {
           className="space-y-4"
         >
           <FormField label="Display Name">
-            <input type="text" required maxLength={120} value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={inputClassName} />
+            <input type="text" required maxLength={120} value={displayName} onChange={(e) => setDisplayNameDraft(e.target.value)} className={inputClassName} />
           </FormField>
 
           {user?.role === 'INSTRUCTOR' && (
             <FormField label="Instructor Bio" hint="Up to 500 characters">
-              <textarea rows={3} maxLength={500} value={bio} onChange={(e) => setBio(e.target.value)} className={inputClassName} />
+              <textarea rows={3} maxLength={500} value={bio} onChange={(e) => setBioDraft(e.target.value)} className={inputClassName} />
             </FormField>
           )}
 

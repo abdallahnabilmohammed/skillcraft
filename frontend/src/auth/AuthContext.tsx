@@ -29,7 +29,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<MeResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const userRef = useRef<MeResponse | null>(null);
-  userRef.current = user;
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
 
   // H8, H9.4, M13, A4: Single authoritative local session teardown & cache isolation
   const clearLocalSession = useCallback(
