@@ -1,7 +1,6 @@
 package com.skillcraft.auth;
 
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -15,6 +14,9 @@ public interface UserSessionRepository extends JpaRepository<UserSession, UUID> 
 
     @EntityGraph(attributePaths = {"user"})
     Optional<UserSession> findWithUserById(UUID id);
+
+    @Query(value = "SELECT 1 FROM dbo.user_sessions WITH (UPDLOCK, ROWLOCK) WHERE id = :sessionId", nativeQuery = true)
+    Integer lockSessionRow(@Param("sessionId") UUID sessionId);
 
     @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
@@ -31,9 +33,9 @@ public interface UserSessionRepository extends JpaRepository<UserSession, UUID> 
             """, nativeQuery = true)
     int slideActivityIfStale(
             @Param("sessionId") UUID sessionId,
-            @Param("utcNow") LocalDateTime utcNow,
-            @Param("candidateIdleUtc") LocalDateTime candidateIdleUtc,
-            @Param("thresholdUtc") LocalDateTime thresholdUtc
+            @Param("utcNow") Instant utcNow,
+            @Param("candidateIdleUtc") Instant candidateIdleUtc,
+            @Param("thresholdUtc") Instant thresholdUtc
     );
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)

@@ -15,8 +15,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -103,12 +101,10 @@ public class JwtSessionAuthenticationFilter extends OncePerRequestFilter {
             // Write-throttled atomic sliding activity update (D9 & M5.1: avoid DB write per call and avoid 500 on transient contention)
             long throttleSeconds = jwtProperties.activityWriteThrottleMinutes() * 60L;
             if (session.getLastActivityAt().plusSeconds(throttleSeconds).isBefore(now)) {
-                LocalDateTime utcNow = LocalDateTime.ofInstant(now, ZoneOffset.UTC);
-                LocalDateTime candidateIdleUtc = LocalDateTime.ofInstant(
-                        now.plusSeconds(jwtProperties.sessionIdleTimeoutMinutes() * 60L), ZoneOffset.UTC);
-                LocalDateTime thresholdUtc = LocalDateTime.ofInstant(now.minusSeconds(throttleSeconds), ZoneOffset.UTC);
+                Instant candidateIdleUtc = now.plusSeconds(jwtProperties.sessionIdleTimeoutMinutes() * 60L);
+                Instant thresholdUtc = now.minusSeconds(throttleSeconds);
                 try {
-                    userSessionRepository.slideActivityIfStale(session.getId(), utcNow, candidateIdleUtc, thresholdUtc);
+                    userSessionRepository.slideActivityIfStale(session.getId(), now, candidateIdleUtc, thresholdUtc);
                 } catch (DataAccessException ex) {
                     log.warn("Failed to record throttled sliding activity for session {}: {}", session.getId(), ex.getMessage());
                 }

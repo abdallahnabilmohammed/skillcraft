@@ -2,6 +2,7 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import type { AuthResponse, ProblemDetailError } from '../types/api';
 
 const AUTH_CHANNEL_NAME = 'skillcraft-auth';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '');
 
 export type AuthBroadcastMessage =
   | { type: 'TOKEN_REFRESHED'; accessToken: string }
@@ -60,7 +61,7 @@ export function registerUnauthorizedHandler(cb: () => void) {
 }
 
 export const api = axios.create({
-  baseURL: '/api/v1',
+  baseURL: API_BASE_URL,
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
@@ -85,7 +86,7 @@ async function executeRefreshUnderLock(capturedGeneration: number, tokenBeforeLo
       return inMemoryAccessToken;
     }
     try {
-      const res = await axios.post<AuthResponse>('/api/v1/auth/refresh', {}, { withCredentials: true });
+      const res = await axios.post<AuthResponse>(`${API_BASE_URL}/auth/refresh`, {}, { withCredentials: true });
       if (capturedGeneration !== authGeneration) {
         return null;
       }

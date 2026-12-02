@@ -1,0 +1,26 @@
+# Production profile — activate with SPRING_PROFILES_ACTIVE=prod
+logging:
+  level:
+    root: INFO
+    com.skillcraft: INFO
+    org.flywaydb: INFO
+    org.hibernate.SQL: WARN
+
+server:
+  forward-headers-strategy: ${SKILLCRAFT_FORWARD_HEADERS_STRATEGY:none}
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+skillcraft:
+  jwt:
+    refresh-cookie-secure: ${SKILLCRAFT_COOKIE_SECURE:true}
+  admin:
+    seed-enabled: ${SKILLCRAFT_ADMIN_SEED_ENABLED:false}

@@ -11,8 +11,6 @@ import com.skillcraft.user.InstructorProfileRepository;
 import com.skillcraft.user.User;
 import com.skillcraft.user.UserRole;
 import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -86,6 +84,10 @@ public class SessionService {
         UserSession session = token.getSession();
         User user = session.getUser();
 
+        // H6: Acquire per-session row lock first to enforce strict lock ordering (user_sessions -> refresh_tokens)
+        // and prevent SQL Server deadlocks under concurrent refresh bursts.
+        userSessionRepository.lockSessionRow(session.getId());
+
         // Replay detection: presenting an already-rotated token revokes the entire session family (D9)
         if (token.getUsedAt() != null) {
             session.revoke(SessionRevocationReason.TOKEN_REPLAY_DETECTED, now);
@@ -103,10 +105,7 @@ public class SessionService {
         }
 
         // H6: Atomic single-use consumption prevents concurrent refresh token forking under READ COMMITTED
-        int consumed = refreshTokenRepository.markUsedAtomically(
-                token.getId(),
-                LocalDateTime.ofInstant(now, ZoneOffset.UTC)
-        );
+        int consumed = refreshTokenRepository.markUsedAtomically(token.getId(), now);
         if (consumed == 0) {
             if (Boolean.TRUE.equals(refreshTokenRepository.isMarkedUsedInDb(token.getId()))) {
                 session.revoke(SessionRevocationReason.TOKEN_REPLAY_DETECTED, now);

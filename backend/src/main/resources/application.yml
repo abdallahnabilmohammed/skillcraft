@@ -51,6 +51,9 @@ spring:
           auth: ${SKILLCRAFT_MAIL_SMTP_AUTH:false}
           starttls:
             enable: ${SKILLCRAFT_MAIL_SMTP_STARTTLS:false}
+          connectiontimeout: ${SKILLCRAFT_MAIL_CONNECTION_TIMEOUT_MS:5000}
+          timeout: ${SKILLCRAFT_MAIL_READ_TIMEOUT_MS:5000}
+          writetimeout: ${SKILLCRAFT_MAIL_WRITE_TIMEOUT_MS:5000}
 
 server:
   port: ${SERVER_PORT:8080}

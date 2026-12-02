@@ -123,13 +123,14 @@ class Priority6SqlServerReliabilityIntegrationTest {
         User u1 = registerVerifiedStudent(uniqueEmail("h4-u1"), "H4 User 1");
         String targetEmail = uniqueEmail("h4-target");
 
-        // 1. Create pending request and backdate expires_at so it is expired
+        // 1. Create pending request and backdate created_at + expires_at so it is expired while satisfying CK_email_change_valid (expires_at > created_at)
         emailChangeService.requestEmailChange(u1.getId(), targetEmail);
         String expiredRaw = "it-expired-token-" + UUID.randomUUID();
-        LocalDateTime past = LocalDateTime.ofInstant(Instant.now().minusSeconds(60), ZoneOffset.UTC);
+        LocalDateTime createdPast = LocalDateTime.ofInstant(Instant.now().minusSeconds(7200), ZoneOffset.UTC);
+        LocalDateTime expiresPast = LocalDateTime.ofInstant(Instant.now().minusSeconds(60), ZoneOffset.UTC);
         jdbcTemplate.update(
-                "UPDATE dbo.email_change_requests SET token_hash = ?, expires_at = ? WHERE user_id = ? AND status = N'PENDING'",
-                TokenHashUtil.sha256Hex(expiredRaw), past, u1.getId()
+                "UPDATE dbo.email_change_requests SET token_hash = ?, created_at = ?, expires_at = ? WHERE user_id = ? AND status = N'PENDING'",
+                TokenHashUtil.sha256Hex(expiredRaw), createdPast, expiresPast, u1.getId()
         );
 
         assertThatThrownBy(() -> emailChangeService.verifyEmailChange(expiredRaw))

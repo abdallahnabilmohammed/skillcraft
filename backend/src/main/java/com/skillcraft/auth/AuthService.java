@@ -22,8 +22,6 @@ import com.skillcraft.user.UserRepository;
 import com.skillcraft.user.UserRole;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -260,7 +258,7 @@ public class AuthService {
 
         // Only reveal unverified or deactivated status AFTER password verification (NFR-SEC-04 & FR-AUTH-09)
         if (user.getFailedLoginAttempts() != 0 || user.getLockedUntil() != null) {
-            userRepository.clearLoginFailuresAtomically(user.getId(), LocalDateTime.ofInstant(now, ZoneOffset.UTC));
+            userRepository.clearLoginFailuresAtomically(user.getId(), now);
         }
 
         if (!user.isEmailVerified()) {
@@ -388,9 +386,8 @@ public class AuthService {
     }
 
     private void recordFailedLoginAtomically(Long userId, Instant now) {
-        LocalDateTime utcNow = LocalDateTime.ofInstant(now, ZoneOffset.UTC);
-        LocalDateTime lockUntilUtc = LocalDateTime.ofInstant(now.plusSeconds(LOCKOUT_MINUTES * 60L), ZoneOffset.UTC);
-        userRepository.recordFailedLoginAttemptAtomically(userId, utcNow, MAX_FAILED_LOGIN_ATTEMPTS, lockUntilUtc);
+        Instant lockUntilUtc = now.plusSeconds(LOCKOUT_MINUTES * 60L);
+        userRepository.recordFailedLoginAttemptAtomically(userId, now, MAX_FAILED_LOGIN_ATTEMPTS, lockUntilUtc);
     }
 
     private void issueVerificationEmailToken(User user, String clientIp, Instant now) {

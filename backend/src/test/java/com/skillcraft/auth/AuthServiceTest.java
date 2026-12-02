@@ -33,7 +33,6 @@ import com.skillcraft.user.UserRepository;
 import com.skillcraft.user.UserRole;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -170,7 +169,7 @@ class AuthServiceTest {
 
         when(userRepository.findByEmailNormalized("student@example.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("wrongpass", "$hash")).thenReturn(false);
-        when(userRepository.recordFailedLoginAttemptAtomically(eq(5L), any(LocalDateTime.class), eq(5), any(LocalDateTime.class)))
+        when(userRepository.recordFailedLoginAttemptAtomically(eq(5L), any(Instant.class), eq(5), any(Instant.class)))
                 .thenAnswer(inv -> {
                     user.recordFailedLogin(Instant.now(), 5, 15);
                     return 1;
@@ -184,7 +183,7 @@ class AuthServiceTest {
         }
 
         verify(userRepository, times(5))
-                .recordFailedLoginAttemptAtomically(eq(5L), any(LocalDateTime.class), eq(5), any(LocalDateTime.class));
+                .recordFailedLoginAttemptAtomically(eq(5L), any(Instant.class), eq(5), any(Instant.class));
         verify(userRepository, never()).save(user);
         assertThat(user.getFailedLoginAttempts()).isEqualTo((byte) 5);
         assertThat(user.isLocked(Instant.now())).isTrue();
@@ -217,7 +216,7 @@ class AuthServiceTest {
                 });
 
         verify(passwordEncoder, never()).matches(eq(oversized), eq("$realHash"));
-        verify(userRepository).recordFailedLoginAttemptAtomically(eq(6L), any(LocalDateTime.class), eq(5), any(LocalDateTime.class));
+        verify(userRepository).recordFailedLoginAttemptAtomically(eq(6L), any(Instant.class), eq(5), any(Instant.class));
     }
 
     @Test
@@ -393,7 +392,7 @@ class AuthServiceTest {
                     assertThat(sce.getErrorCode()).isEqualTo("INVALID_CREDENTIALS");
                 });
 
-        verify(userRepository).recordFailedLoginAttemptAtomically(eq(50L), any(LocalDateTime.class), eq(5), any(LocalDateTime.class));
+        verify(userRepository).recordFailedLoginAttemptAtomically(eq(50L), any(Instant.class), eq(5), any(Instant.class));
 
         for (int i = 0; i < 5; i++) {
             unverified.recordFailedLogin(now, 5, 15);

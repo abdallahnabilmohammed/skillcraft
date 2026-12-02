@@ -1,7 +1,6 @@
 package com.skillcraft.auth;
 
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -25,7 +24,7 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
             """, nativeQuery = true)
     int markUsedAtomically(
             @Param("tokenId") Long tokenId,
-            @Param("utcNow") LocalDateTime utcNow
+            @Param("utcNow") Instant utcNow
     );
 
     @Query(value = """

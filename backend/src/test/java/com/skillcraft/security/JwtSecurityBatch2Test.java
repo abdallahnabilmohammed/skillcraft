@@ -15,7 +15,6 @@ import com.skillcraft.user.User;
 import com.skillcraft.user.UserRole;
 import jakarta.servlet.FilterChain;
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.Map;
 import java.util.Optional;
@@ -139,7 +138,7 @@ class JwtSecurityBatch2Test {
                 Map.of("sub", "42", "sid", sessionId.toString(), "tv", 0));
         when(jwtTokenService.decode("t3")).thenReturn(validJwt);
         when(sessionRepo.findWithUserById(sessionId)).thenReturn(Optional.of(session));
-        when(sessionRepo.slideActivityIfStale(eq(sessionId), any(LocalDateTime.class), any(LocalDateTime.class), any(LocalDateTime.class)))
+        when(sessionRepo.slideActivityIfStale(eq(sessionId), any(Instant.class), any(Instant.class), any(Instant.class)))
                 .thenThrow(new DataAccessResourceFailureException("transient lock timeout"));
 
         MockHttpServletRequest req = new MockHttpServletRequest();
@@ -149,7 +148,7 @@ class JwtSecurityBatch2Test {
         filter.doFilter(req, new MockHttpServletResponse(), chain);
 
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull();
-        verify(sessionRepo).slideActivityIfStale(eq(sessionId), any(LocalDateTime.class), any(LocalDateTime.class), any(LocalDateTime.class));
+        verify(sessionRepo).slideActivityIfStale(eq(sessionId), any(Instant.class), any(Instant.class), any(Instant.class));
         verify(chain).doFilter(any(), any());
     }
 }

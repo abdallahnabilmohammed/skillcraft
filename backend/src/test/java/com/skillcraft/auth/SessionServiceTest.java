@@ -15,7 +15,6 @@ import com.skillcraft.user.InstructorProfileRepository;
 import com.skillcraft.user.User;
 import com.skillcraft.user.UserRole;
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -89,7 +88,7 @@ class SessionServiceTest {
         ReflectionTestUtils.setField(existing, "id", 100L);
 
         when(refreshTokenRepository.findWithSessionAndUserByTokenHash(tokenHash)).thenReturn(Optional.of(existing));
-        when(refreshTokenRepository.markUsedAtomically(eq(100L), any(LocalDateTime.class))).thenReturn(1);
+        when(refreshTokenRepository.markUsedAtomically(eq(100L), any(Instant.class))).thenReturn(1);
         when(jwtTokenService.createAccessToken(user, sessionId, now)).thenReturn("new-jwt-access");
         when(jwtTokenService.getAccessTokenExpiresInSeconds()).thenReturn(900L);
 
@@ -97,7 +96,7 @@ class SessionServiceTest {
 
         assertThat(rotated.accessToken()).isEqualTo("new-jwt-access");
         assertThat(rotated.rawRefreshToken()).isNotBlank().isNotEqualTo(rawToken);
-        verify(refreshTokenRepository).markUsedAtomically(eq(100L), any(LocalDateTime.class));
+        verify(refreshTokenRepository).markUsedAtomically(eq(100L), any(Instant.class));
         verify(userSessionRepository).save(session);
         verify(refreshTokenRepository).save(any(RefreshToken.class));
     }
@@ -122,7 +121,7 @@ class SessionServiceTest {
         ReflectionTestUtils.setField(existing, "id", 101L);
 
         when(refreshTokenRepository.findWithSessionAndUserByTokenHash(tokenHash)).thenReturn(Optional.of(existing));
-        when(refreshTokenRepository.markUsedAtomically(eq(101L), any(LocalDateTime.class))).thenReturn(0);
+        when(refreshTokenRepository.markUsedAtomically(eq(101L), any(Instant.class))).thenReturn(0);
         when(refreshTokenRepository.isMarkedUsedInDb(101L)).thenReturn(true);
 
         assertThatThrownBy(() -> sessionService.rotateRefreshToken(rawToken, now))

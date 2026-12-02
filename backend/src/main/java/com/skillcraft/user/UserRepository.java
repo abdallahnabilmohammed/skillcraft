@@ -1,6 +1,6 @@
 package com.skillcraft.user;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -39,9 +39,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
             """, nativeQuery = true)
     int recordFailedLoginAttemptAtomically(
             @Param("userId") Long userId,
-            @Param("utcNow") LocalDateTime utcNow,
+            @Param("utcNow") Instant utcNow,
             @Param("maxAttempts") int maxAttempts,
-            @Param("lockUntilUtc") LocalDateTime lockUntilUtc
+            @Param("lockUntilUtc") Instant lockUntilUtc
     );
 
     @Modifying(clearAutomatically = false, flushAutomatically = true)
@@ -56,7 +56,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
             """, nativeQuery = true)
     int clearLoginFailuresAtomically(
             @Param("userId") Long userId,
-            @Param("utcNow") LocalDateTime utcNow
+            @Param("utcNow") Instant utcNow
     );
 
     @Query("""
