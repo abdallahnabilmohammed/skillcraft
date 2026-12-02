@@ -180,13 +180,9 @@ public class InstructorCourseService {
     @Transactional(readOnly = true)
     public List<CourseVersionDetailResponse> listCourseVersions(Long instructorId, Long courseId) {
         requireOwnedCourse(courseId, instructorId);
-        List<CourseVersion> versions = courseVersionRepository.findByCourseIdOrderByVersionNumberDesc(courseId);
-        List<CourseVersionDetailResponse> results = new ArrayList<>(versions.size());
-        for (CourseVersion v : versions) {
-            CourseVersion detailed = courseVersionRepository.findDetailedById(v.getId()).orElse(v);
-            results.add(snapshotService.toDetailResponse(detailed));
-        }
-        return results;
+        List<CourseVersion> versions = courseVersionRepository
+                .findDetailedByCourseIdOrderByVersionNumberDesc(courseId);
+        return snapshotService.toDetailResponses(versions);
     }
 
     @Transactional(readOnly = true)

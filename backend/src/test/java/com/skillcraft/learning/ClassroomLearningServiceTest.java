@@ -213,7 +213,7 @@ class ClassroomLearningServiceTest {
 
         when(questionRepository.findByAssessmentIdOrderByDisplayOrderAsc(400L)).thenReturn(questions);
         when(questionOptionRepository.findByQuestionIdInOrderByQuestionIdAscDisplayOrderAsc(any())).thenReturn(options);
-        when(attemptRepository.findMaxAttemptNumber(600L, 400L)).thenReturn(1);
+        when(attemptRepository.findMaxLessonAttemptNumber(600L, AssessmentType.LESSON_CHECK, lessonKey)).thenReturn(1);
         when(attemptRepository.saveAndFlush(any(AssessmentAttempt.class))).thenAnswer(inv -> {
             AssessmentAttempt a = inv.getArgument(0);
             ReflectionTestUtils.setField(a, "id", 900L);
@@ -226,8 +226,49 @@ class ClassroomLearningServiceTest {
 
         assertThat(res.reviewPractice()).isTrue();
         assertThat(res.passed()).isTrue();
+        assertThat(res.attemptNumber()).isEqualTo(2);
         assertThat(res.profileXpDelta()).isZero();
         verify(xpLedgerService, never()).creditActivityXp(any(), any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void attemptNumberContinuesMonotonicallyAcrossCourseVersionUpdatesPerM59() {
+        stubActiveContext();
+        // Simulate a newly cloned assessment row on v2 with a different ID (499L) but the same stable lessonKey
+        Assessment v2Check = Assessment.lessonCheck(version, lesson, now);
+        ReflectionTestUtils.setField(v2Check, "id", 499L);
+        when(assessmentRepository.findByCourseVersionIdAndLessonKeyAndAssessmentType(
+                200L, lessonKey, AssessmentType.LESSON_CHECK
+        )).thenReturn(Optional.of(v2Check));
+        when(attemptRepository.existsByEnrollmentCycleIdAndAssessmentTypeAndLessonKeyAndReviewPracticeFalseAndPassedTrue(
+                600L, AssessmentType.LESSON_CHECK, lessonKey
+        )).thenReturn(false);
+
+        Question q1 = new Question(v2Check, QuestionType.TRUE_FALSE, "Q1", 1, now);
+        ReflectionTestUtils.setField(q1, "id", 1101L);
+        QuestionOption trueOpt = new QuestionOption(q1, "True", true, (byte) 1);
+        ReflectionTestUtils.setField(trueOpt, "id", 2101L);
+        QuestionOption falseOpt = new QuestionOption(q1, "False", false, (byte) 2);
+        ReflectionTestUtils.setField(falseOpt, "id", 3101L);
+
+        when(questionRepository.findByAssessmentIdOrderByDisplayOrderAsc(499L)).thenReturn(List.of(q1));
+        when(questionOptionRepository.findByQuestionIdInOrderByQuestionIdAscDisplayOrderAsc(List.of(1101L)))
+                .thenReturn(List.of(trueOpt, falseOpt));
+        // Previous v1 attempts in the same cycle reached attemptNumber = 2
+        when(attemptRepository.findMaxLessonAttemptNumber(600L, AssessmentType.LESSON_CHECK, lessonKey)).thenReturn(2);
+        when(attemptRepository.saveAndFlush(any(AssessmentAttempt.class))).thenAnswer(inv -> {
+            AssessmentAttempt a = inv.getArgument(0);
+            ReflectionTestUtils.setField(a, "id", 905L);
+            return a;
+        });
+
+        AssessmentSubmissionResult res = service.submitLessonCheck(
+                10L, 100L, lessonKey, new SubmitAssessmentRequest(List.of(new AnswerSubmissionInput(1101L, 3101L)))
+        );
+
+        assertThat(res.attemptNumber()).isEqualTo(3);
+        assertThat(res.passed()).isFalse();
+        verify(attemptRepository).findMaxLessonAttemptNumber(600L, AssessmentType.LESSON_CHECK, lessonKey);
     }
 
     private void stubActiveContext() {

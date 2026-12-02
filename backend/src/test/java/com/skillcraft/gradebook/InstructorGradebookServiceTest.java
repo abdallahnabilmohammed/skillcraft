@@ -4,8 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import com.skillcraft.gradebook.dto.StudentGradebookResponse;
+import java.math.BigDecimal;
 
 import com.skillcraft.course.Assessment;
 import com.skillcraft.course.AssessmentType;
@@ -192,5 +196,57 @@ class InstructorGradebookServiceTest {
                 eq(XpEventReason.PREREQUISITE_LOCK_SUSPEND), eq("grade-suspend-ex:700"), eq(null), eq(700L), any()
         );
         verify(progressionService).recalculateActiveCourseProgress(eq(enrollment), eq(cycle), eq(version), any());
+    }
+
+    @Test
+    void blocksRaisingFinalBossGradeToPassingWhenProgressBelow100PercentPerH2() {
+        enrollment.updateActiveProgress(20, 40, now); // 50% -> finalBossUnlocked = false
+        Assessment bossModel = Assessment.finalBossModel(version, (byte) 1, now);
+        ReflectionTestUtils.setField(bossModel, "id", 410L);
+        AssessmentAttempt bossAttempt = AssessmentAttempt.startedFinalBossAttempt(
+                enrollment, cycle, version, bossModel, 1, 5, new BigDecimal("70.00"), now
+        );
+        bossAttempt.submitFinalBoss(2, now); // 40% -> failed
+        ReflectionTestUtils.setField(bossAttempt, "id", 810L);
+
+        when(attemptRepository.findDetailedById(810L)).thenReturn(Optional.of(bossAttempt));
+        when(userRepository.findById(20L)).thenReturn(Optional.of(instructor));
+        when(attemptRepository.saveAndFlush(bossAttempt)).thenReturn(bossAttempt);
+        when(auditLogRepository.saveAndFlush(any(GradeAuditLog.class))).thenAnswer(inv -> {
+            GradeAuditLog log = inv.getArgument(0);
+            ReflectionTestUtils.setField(log, "id", 710L);
+            return log;
+        });
+        when(courseVersionRepository.findDetailedById(200L)).thenReturn(Optional.of(version));
+
+        assertThatThrownBy(() -> service.editAttemptGrade(20L, 810L, new EditGradeRequest(4, "Manual override")))
+                .isInstanceOf(SkillCraftException.class)
+                .extracting("errorCode")
+                .isEqualTo("FINAL_BOSS_LOCKED");
+
+        verify(finalBossExamService, never()).finalizeCourseCompletion(
+                any(), any(), any(), any(), any(), any(), any()
+        );
+    }
+
+    @Test
+    void marksAttemptsNotEditableForUnenrolledStudentInGradebook() {
+        enrollment.unenroll(now);
+        Assessment check = Assessment.lessonCheck(version, lesson, now);
+        ReflectionTestUtils.setField(check, "id", 400L);
+        AssessmentAttempt checkAttempt = AssessmentAttempt.submittedLessonAssessment(
+                enrollment, cycle, version, check, 1, false, 5, 4, 5, now
+        );
+        ReflectionTestUtils.setField(checkAttempt, "id", 811L);
+
+        when(enrollmentRepository.findDetailedById(500L)).thenReturn(Optional.of(enrollment));
+        when(cycleRepository.findByEnrollmentIdAndCycleNumber(500L, 1)).thenReturn(Optional.of(cycle));
+        when(attemptRepository.findByEnrollmentCycleIdAndStatus(eq(600L), any())).thenReturn(List.of(checkAttempt));
+        when(auditLogRepository.findByEnrollmentIdOrderByCreatedAtDesc(500L)).thenReturn(List.of());
+
+        StudentGradebookResponse gradebook = service.getStudentGradebook(20L, 100L, 500L);
+
+        assertThat(gradebook.activeCycleAttempts()).hasSize(1);
+        assertThat(gradebook.activeCycleAttempts().getFirst().editable()).isFalse();
     }
 }

@@ -15,9 +15,14 @@ public interface AssessmentAttemptRepository extends JpaRepository<AssessmentAtt
             SELECT COALESCE(MAX(a.attemptNumber), 0)
               FROM AssessmentAttempt a
              WHERE a.enrollmentCycle.id = :cycleId
-               AND a.assessment.id = :assessmentId
+               AND a.assessmentType = :assessmentType
+               AND a.lessonKey = :lessonKey
             """)
-    int findMaxAttemptNumber(@Param("cycleId") Long cycleId, @Param("assessmentId") Long assessmentId);
+    int findMaxLessonAttemptNumber(
+            @Param("cycleId") Long cycleId,
+            @Param("assessmentType") AssessmentType assessmentType,
+            @Param("lessonKey") UUID lessonKey
+    );
 
     boolean existsByEnrollmentCycleIdAndAssessmentTypeAndLessonKeyAndReviewPracticeFalseAndPassedTrue(
             Long enrollmentCycleId,
@@ -27,7 +32,7 @@ public interface AssessmentAttemptRepository extends JpaRepository<AssessmentAtt
 
     List<AssessmentAttempt> findByEnrollmentCycleIdAndStatus(Long enrollmentCycleId, AttemptStatus status);
 
-    List<AssessmentAttempt> findByEnrollmentCycleIdAndAssessmentTypeAndLessonKeyOrderByAttemptNumberDesc(
+    List<AssessmentAttempt> findByEnrollmentCycleIdAndAssessmentTypeAndLessonKeyOrderBySubmittedAtDescIdDesc(
             Long enrollmentCycleId,
             AssessmentType assessmentType,
             UUID lessonKey

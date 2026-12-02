@@ -13,6 +13,11 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
     @EntityGraph(attributePaths = {"videoMedia"})
     List<Lesson> findByCourseVersionIdOrderByDisplayOrderAsc(Long courseVersionId);
 
+    @EntityGraph(attributePaths = {"videoMedia"})
+    List<Lesson> findByCourseVersionIdInOrderByCourseVersionIdAscDisplayOrderAsc(
+            Collection<Long> courseVersionIds
+    );
+
     @EntityGraph(attributePaths = {"videoMedia", "courseVersion", "courseVersion.course"})
     Optional<Lesson> findDetailedByIdAndCourseVersionId(Long id, Long courseVersionId);
 

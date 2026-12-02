@@ -278,6 +278,30 @@ class FinalBossExamServiceTest {
     }
 
     @Test
+    void blocksSubmitWhenProgressDroppedBelow100PercentAfterAttemptStartedPerH2() {
+        cycle.claimModelSlot((byte) 1);
+        Assessment model1 = Assessment.finalBossModel(version, (byte) 1, now);
+        ReflectionTestUtils.setField(model1, "id", 401L);
+        AssessmentAttempt attempt = AssessmentAttempt.startedFinalBossAttempt(
+                enrollment, cycle, version, model1, 1, 1, new BigDecimal("70.00"), now
+        );
+        ReflectionTestUtils.setField(attempt, "id", 905L);
+
+        // Progress drops below 100% (e.g., instructor lowered a grade or v2 added a lesson)
+        enrollment.updateActiveProgress(20, 40, now);
+        assertThat(enrollment.isFinalBossUnlocked()).isFalse();
+
+        when(attemptRepository.findDetailedById(905L)).thenReturn(Optional.of(attempt));
+
+        assertThatThrownBy(() -> service.submitAttempt(
+                10L, 100L, 905L, new SubmitAssessmentRequest(List.of(new AnswerSubmissionInput(1001L, 2001L)))
+        ))
+                .isInstanceOf(SkillCraftException.class)
+                .extracting("errorCode")
+                .isEqualTo("FINAL_BOSS_LOCKED");
+    }
+
+    @Test
     void profileLevelCapsAt21WhileCompletedCourseCountContinuesGrowingPerD8() {
         for (int i = 1; i <= 25; i++) {
             profile.recordCompletedCourse(now);

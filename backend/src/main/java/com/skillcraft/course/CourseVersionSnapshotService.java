@@ -61,25 +61,100 @@ public class CourseVersionSnapshotService {
 
         Map<Long, List<Question>> questionsByAssessment = new HashMap<>();
         Map<Long, List<QuestionOption>> optionsByQuestion = new HashMap<>();
+        loadQuestionsAndOptions(assessments, questionsByAssessment, optionsByQuestion);
 
-        List<Long> assessmentIds = assessments.stream().map(Assessment::getId).toList();
-        if (!assessmentIds.isEmpty()) {
-            List<Question> questions = questionRepository
-                    .findByAssessmentIdInOrderByAssessmentIdAscDisplayOrderAsc(assessmentIds);
-            for (Question q : questions) {
-                questionsByAssessment.computeIfAbsent(q.getAssessment().getId(), k -> new ArrayList<>()).add(q);
-            }
+        return assembleDetailResponse(
+                version, lessons, materials, bossConfigOpt.orElse(null), assessments, questionsByAssessment, optionsByQuestion
+        );
+    }
 
-            List<Long> questionIds = questions.stream().map(Question::getId).toList();
-            if (!questionIds.isEmpty()) {
-                List<QuestionOption> options = questionOptionRepository
-                        .findByQuestionIdInOrderByQuestionIdAscDisplayOrderAsc(questionIds);
-                for (QuestionOption opt : options) {
-                    optionsByQuestion.computeIfAbsent(opt.getQuestion().getId(), k -> new ArrayList<>()).add(opt);
-                }
-            }
+    @Transactional(readOnly = true)
+    public List<CourseVersionDetailResponse> toDetailResponses(List<CourseVersion> versions) {
+        if (versions == null || versions.isEmpty()) {
+            return List.of();
+        }
+        if (versions.size() == 1) {
+            return List.of(toDetailResponse(versions.getFirst()));
         }
 
+        List<Long> versionIds = versions.stream().map(CourseVersion::getId).toList();
+
+        Map<Long, List<Lesson>> lessonsByVersion = new HashMap<>();
+        for (Lesson lesson : lessonRepository.findByCourseVersionIdInOrderByCourseVersionIdAscDisplayOrderAsc(versionIds)) {
+            lessonsByVersion.computeIfAbsent(lesson.getCourseVersion().getId(), k -> new ArrayList<>()).add(lesson);
+        }
+
+        Map<Long, List<LearningMaterial>> materialsByVersion = new HashMap<>();
+        for (LearningMaterial material : learningMaterialRepository
+                .findByCourseVersionIdInOrderByCourseVersionIdAscDisplayOrderAsc(versionIds)) {
+            materialsByVersion.computeIfAbsent(material.getCourseVersion().getId(), k -> new ArrayList<>()).add(material);
+        }
+
+        Map<Long, FinalBossConfig> bossConfigByVersion = new HashMap<>();
+        for (FinalBossConfig cfg : finalBossConfigRepository.findAllById(versionIds)) {
+            Long vid = cfg.getCourseVersionId() != null ? cfg.getCourseVersionId() : cfg.getCourseVersion().getId();
+            bossConfigByVersion.put(vid, cfg);
+        }
+
+        List<Assessment> allAssessments = assessmentRepository.findByCourseVersionIdIn(versionIds);
+        Map<Long, List<Assessment>> assessmentsByVersion = new HashMap<>();
+        for (Assessment a : allAssessments) {
+            assessmentsByVersion.computeIfAbsent(a.getCourseVersion().getId(), k -> new ArrayList<>()).add(a);
+        }
+
+        Map<Long, List<Question>> questionsByAssessment = new HashMap<>();
+        Map<Long, List<QuestionOption>> optionsByQuestion = new HashMap<>();
+        loadQuestionsAndOptions(allAssessments, questionsByAssessment, optionsByQuestion);
+
+        List<CourseVersionDetailResponse> results = new ArrayList<>(versions.size());
+        for (CourseVersion v : versions) {
+            results.add(assembleDetailResponse(
+                    v,
+                    lessonsByVersion.getOrDefault(v.getId(), List.of()),
+                    materialsByVersion.getOrDefault(v.getId(), List.of()),
+                    bossConfigByVersion.get(v.getId()),
+                    assessmentsByVersion.getOrDefault(v.getId(), List.of()),
+                    questionsByAssessment,
+                    optionsByQuestion
+            ));
+        }
+        return results;
+    }
+
+    private void loadQuestionsAndOptions(
+            List<Assessment> assessments,
+            Map<Long, List<Question>> questionsByAssessment,
+            Map<Long, List<QuestionOption>> optionsByQuestion
+    ) {
+        List<Long> assessmentIds = assessments.stream().map(Assessment::getId).toList();
+        if (assessmentIds.isEmpty()) {
+            return;
+        }
+        List<Question> questions = questionRepository
+                .findByAssessmentIdInOrderByAssessmentIdAscDisplayOrderAsc(assessmentIds);
+        for (Question q : questions) {
+            questionsByAssessment.computeIfAbsent(q.getAssessment().getId(), k -> new ArrayList<>()).add(q);
+        }
+
+        List<Long> questionIds = questions.stream().map(Question::getId).toList();
+        if (!questionIds.isEmpty()) {
+            List<QuestionOption> options = questionOptionRepository
+                    .findByQuestionIdInOrderByQuestionIdAscDisplayOrderAsc(questionIds);
+            for (QuestionOption opt : options) {
+                optionsByQuestion.computeIfAbsent(opt.getQuestion().getId(), k -> new ArrayList<>()).add(opt);
+            }
+        }
+    }
+
+    private CourseVersionDetailResponse assembleDetailResponse(
+            CourseVersion version,
+            List<Lesson> lessons,
+            List<LearningMaterial> materials,
+            FinalBossConfig bossConfig,
+            List<Assessment> assessments,
+            Map<Long, List<Question>> questionsByAssessment,
+            Map<Long, List<QuestionOption>> optionsByQuestion
+    ) {
         Map<Long, AssessmentDetailResponse> checksByLessonId = new HashMap<>();
         Map<Long, AssessmentDetailResponse> exercisesByLessonId = new HashMap<>();
         List<AssessmentDetailResponse> bossModels = new ArrayList<>();
@@ -129,13 +204,13 @@ public class CourseVersionSnapshotService {
                 })
                 .toList();
 
-        FinalBossConfigResponse bossConfigDto = bossConfigOpt
-                .map(cfg -> new FinalBossConfigResponse(
-                        cfg.getQuestionsPerModel(),
-                        cfg.getPassingPercentage(),
-                        cfg.getUpdatedAt()
-                ))
-                .orElse(null);
+        FinalBossConfigResponse bossConfigDto = bossConfig != null
+                ? new FinalBossConfigResponse(
+                        bossConfig.getQuestionsPerModel(),
+                        bossConfig.getPassingPercentage(),
+                        bossConfig.getUpdatedAt()
+                )
+                : null;
 
         Course course = version.getCourse();
         MediaFile image = version.getCourseImageMedia();

@@ -25,6 +25,9 @@ public interface CourseVersionRepository extends JpaRepository<CourseVersion, Lo
     @EntityGraph(attributePaths = {"category", "courseImageMedia", "reviewedByAdmin"})
     List<CourseVersion> findByCourseIdOrderByVersionNumberDesc(Long courseId);
 
+    @EntityGraph(attributePaths = {"course", "course.instructor", "category", "courseImageMedia", "reviewedByAdmin"})
+    List<CourseVersion> findDetailedByCourseIdOrderByVersionNumberDesc(Long courseId);
+
     @EntityGraph(attributePaths = {"course", "category", "courseImageMedia"})
     List<CourseVersion> findByCourseIdInOrderByCourseIdAscVersionNumberDesc(Collection<Long> courseIds);
 
@@ -54,9 +57,9 @@ public interface CourseVersionRepository extends JpaRepository<CourseVersion, Lo
                        AND (:categorySlug IS NULL OR cat.slug = :categorySlug)
                        AND (:difficulty IS NULL OR cv.difficultyLevel = :difficulty)
                        AND (:q IS NULL
-                            OR LOWER(cv.name) LIKE LOWER(CONCAT('%', :q, '%'))
-                            OR LOWER(cv.description) LIKE LOWER(CONCAT('%', :q, '%'))
-                            OR LOWER(i.displayName) LIKE LOWER(CONCAT('%', :q, '%')))
+                            OR LOWER(cv.name) LIKE :q ESCAPE '\\'
+                            OR LOWER(cv.description) LIKE :q ESCAPE '\\'
+                            OR LOWER(i.displayName) LIKE :q ESCAPE '\\')
                     """,
             countQuery = """
                     SELECT COUNT(cv)
@@ -72,9 +75,9 @@ public interface CourseVersionRepository extends JpaRepository<CourseVersion, Lo
                        AND (:categorySlug IS NULL OR cat.slug = :categorySlug)
                        AND (:difficulty IS NULL OR cv.difficultyLevel = :difficulty)
                        AND (:q IS NULL
-                            OR LOWER(cv.name) LIKE LOWER(CONCAT('%', :q, '%'))
-                            OR LOWER(cv.description) LIKE LOWER(CONCAT('%', :q, '%'))
-                            OR LOWER(i.displayName) LIKE LOWER(CONCAT('%', :q, '%')))
+                            OR LOWER(cv.name) LIKE :q ESCAPE '\\'
+                            OR LOWER(cv.description) LIKE :q ESCAPE '\\'
+                            OR LOWER(i.displayName) LIKE :q ESCAPE '\\')
                     """
     )
     Page<CourseVersion> searchPublishedCourses(

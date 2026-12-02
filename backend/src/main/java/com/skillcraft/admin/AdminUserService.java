@@ -5,6 +5,7 @@ import com.skillcraft.admin.dto.AdminUserSummary;
 import com.skillcraft.admin.dto.InstructorApplicationSummary;
 import com.skillcraft.auth.SessionRevocationReason;
 import com.skillcraft.auth.SessionService;
+import com.skillcraft.common.LikePatternUtil;
 import com.skillcraft.common.PageResponse;
 import com.skillcraft.exception.DomainExceptions;
 import com.skillcraft.notification.AuthEmailEvent;
@@ -193,7 +194,7 @@ public class AdminUserService {
 
     @Transactional(readOnly = true)
     public PageResponse<AdminUserSummary> listUsers(String q, UserRole role, AccountStatus status, Pageable pageable) {
-        String query = (q == null || q.isBlank()) ? null : q.trim();
+        String query = LikePatternUtil.toLowerContainsPattern(q);
         Page<User> users = userRepository.searchUsers(query, role, status, pageable);
 
         List<Long> instructorIds = users.getContent().stream()

@@ -104,7 +104,10 @@ public class InstructorGradebookService {
                                 a.getEffectiveScorePercentage(),
                                 Boolean.TRUE.equals(a.getPassed()),
                                 a.isGradeOverridden(),
-                                cycleActive && !enrollment.isGradesLocked() && !a.isReviewPractice(),
+                                cycleActive
+                                        && enrollment.getStatus() == EnrollmentStatus.IN_PROGRESS
+                                        && !enrollment.isGradesLocked()
+                                        && !a.isReviewPractice(),
                                 a.getSubmittedAt()
                         ))
                         .toList();

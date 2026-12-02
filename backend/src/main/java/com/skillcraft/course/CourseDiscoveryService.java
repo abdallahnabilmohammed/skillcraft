@@ -1,5 +1,6 @@
 package com.skillcraft.course;
 
+import com.skillcraft.common.LikePatternUtil;
 import com.skillcraft.common.PageResponse;
 import com.skillcraft.course.dto.CategoryResponse;
 import com.skillcraft.course.dto.CourseCatalogItemResponse;
@@ -63,7 +64,7 @@ public class CourseDiscoveryService {
             Pageable pageable,
             SkillCraftPrincipal principal
     ) {
-        String normalizedQuery = (q == null || q.isBlank()) ? null : q.trim();
+        String normalizedQuery = LikePatternUtil.toLowerContainsPattern(q);
         String normalizedSlug = (categorySlug == null || categorySlug.isBlank()) ? null : categorySlug.trim();
         Byte difficultyByte = null;
         if (difficultyLevel != null) {
@@ -94,7 +95,7 @@ public class CourseDiscoveryService {
 
         Course course = version.getCourse();
         List<Lesson> lessons = lessonRepository.findByCourseVersionIdOrderByDisplayOrderAsc(version.getId());
-        int materialCount = learningMaterialRepository.findByCourseVersionIdOrderByDisplayOrderAsc(version.getId()).size();
+        int materialCount = Math.toIntExact(learningMaterialRepository.countByCourseVersionId(version.getId()));
 
         String instructorBio = instructorProfileRepository.findById(course.getInstructor().getId())
                 .map(InstructorProfile::getBio)

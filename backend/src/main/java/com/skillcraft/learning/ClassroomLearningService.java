@@ -559,7 +559,7 @@ public class ClassroomLearningService {
         }).toList();
 
         List<AttemptSummaryView> recentAttempts = attemptRepository
-                .findByEnrollmentCycleIdAndAssessmentTypeAndLessonKeyOrderByAttemptNumberDesc(
+                .findByEnrollmentCycleIdAndAssessmentTypeAndLessonKeyOrderBySubmittedAtDescIdDesc(
                         cycleId, assessment.getAssessmentType(), assessment.getLessonKey()
                 )
                 .stream()
@@ -655,7 +655,9 @@ public class ClassroomLearningService {
             feedback.add(new GradedAnswerFeedback(q.getId(), selectedOptId, isCorrect));
         }
 
-        int nextAttemptNum = attemptRepository.findMaxAttemptNumber(cycle.getId(), assessment.getId()) + 1;
+        int nextAttemptNum = attemptRepository.findMaxLessonAttemptNumber(
+                cycle.getId(), assessment.getAssessmentType(), assessment.getLessonKey()
+        ) + 1;
         AssessmentAttempt attempt = AssessmentAttempt.submittedLessonAssessment(
                 enrollment,
                 cycle,

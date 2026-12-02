@@ -1,5 +1,6 @@
 package com.skillcraft.course;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -11,6 +12,13 @@ public interface LearningMaterialRepository extends JpaRepository<LearningMateri
 
     @EntityGraph(attributePaths = {"mediaFile"})
     List<LearningMaterial> findByCourseVersionIdOrderByDisplayOrderAsc(Long courseVersionId);
+
+    @EntityGraph(attributePaths = {"mediaFile"})
+    List<LearningMaterial> findByCourseVersionIdInOrderByCourseVersionIdAscDisplayOrderAsc(
+            Collection<Long> courseVersionIds
+    );
+
+    long countByCourseVersionId(Long courseVersionId);
 
     @EntityGraph(attributePaths = {"mediaFile"})
     Optional<LearningMaterial> findDetailedByIdAndCourseVersionId(Long id, Long courseVersionId);
