@@ -17,7 +17,19 @@ $cfExe = if ($cfCmd) {
     throw "cloudflared is not installed. Please install cloudflared first."
 }
 
-# 1. Ensure SkillCraft local services (Mailpit + Backend + Frontend) are running silently in background
+# 1. Permit Cloudflare quick-tunnel hostnames on Vite dev server (DNS rebinding safe allowlist)
+$env:VITE_ALLOWED_HOSTS = ".trycloudflare.com"
+$existingVite = Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAction SilentlyContinue
+foreach ($conn in $existingVite) {
+    if ($conn.OwningProcess -gt 0) {
+        Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue
+    }
+}
+if ($existingVite) {
+    Start-Sleep -Milliseconds 300
+}
+
+# Ensure SkillCraft local services (Mailpit + Backend + Frontend) are running silently in background
 & (Join-Path $rootDir "start-skillcraft.ps1") -NoBrowser
 
 # 2. Stop any previous/stale cloudflared tunnel so we always get a fresh active URL
@@ -27,34 +39,54 @@ Start-Sleep -Milliseconds 400
 $cfOutLog = Join-Path $logsDir "cloudflared.out.log"
 $cfErrLog = Join-Path $logsDir "cloudflared.err.log"
 $urlFile  = Join-Path $logsDir "tunnel-url.txt"
-Remove-Item $cfOutLog, $cfErrLog, $urlFile -Force -ErrorAction SilentlyContinue
 
 Write-Host ""
 Write-Host "Opening Public Cloudflare Quick Tunnel in background..." -ForegroundColor Yellow
 
-Start-Process -FilePath $cfExe `
-    -ArgumentList @("tunnel", "--url", "http://127.0.0.1:5173") `
-    -WindowStyle Hidden `
-    -RedirectStandardOutput $cfOutLog `
-    -RedirectStandardError $cfErrLog | Out-Null
-
-# 3. Wait for the generated https://*.trycloudflare.com URL to appear in logs
 $tunnelUrl = $null
-for ($i = 0; $i -lt 45; $i++) {
-    foreach ($logFile in @($cfErrLog, $cfOutLog)) {
-        if (Test-Path $logFile) {
-            $content = Get-Content -Path $logFile -Raw -ErrorAction SilentlyContinue
-            if ($content -match "https://[a-z0-9-]+\.trycloudflare\.com") {
-                $tunnelUrl = $Matches[0]
-                break
+$rateLimited = $false
+$maxAttempts = 3
+
+for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+    Get-Process cloudflared -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Remove-Item $cfOutLog, $cfErrLog, $urlFile -Force -ErrorAction SilentlyContinue
+
+    Start-Process -FilePath $cfExe `
+        -ArgumentList @("tunnel", "--url", "http://127.0.0.1:5173") `
+        -WindowStyle Hidden `
+        -RedirectStandardOutput $cfOutLog `
+        -RedirectStandardError $cfErrLog | Out-Null
+
+    $rateLimited = $false
+    for ($i = 0; $i -lt 45; $i++) {
+        foreach ($logFile in @($cfErrLog, $cfOutLog)) {
+            if (Test-Path $logFile) {
+                $content = Get-Content -Path $logFile -Raw -ErrorAction SilentlyContinue
+                if ($content -match "https://[a-z0-9-]+\.trycloudflare\.com") {
+                    $tunnelUrl = $Matches[0]
+                    break
+                }
+                if ($content -match "status 429|Too Many Requests") {
+                    $rateLimited = $true
+                    break
+                }
             }
         }
+        if ($tunnelUrl -or $rateLimited) { break }
+        Start-Sleep -Milliseconds 500
     }
+
     if ($tunnelUrl) { break }
-    Start-Sleep -Milliseconds 500
+    if ($rateLimited -and $attempt -lt $maxAttempts) {
+        Write-Host "[WARN] Cloudflare Quick Tunnel returned HTTP 429 (rate limited). Retrying in 5s ($attempt/$maxAttempts)..." -ForegroundColor Yellow
+        Start-Sleep -Seconds 5
+    }
 }
 
 if (-not $tunnelUrl) {
+    if ($rateLimited) {
+        throw "Cloudflare Quick Tunnel is temporarily rate-limiting requests (HTTP 429 from trycloudflare.com). Wait 1-2 minutes and retry, or use a named Cloudflare tunnel / ngrok."
+    }
     throw "Cloudflare Tunnel did not produce a URL in time. Check .logs\cloudflared.err.log"
 }
 
