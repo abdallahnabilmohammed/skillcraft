@@ -56,7 +56,7 @@ export function LoginPage() {
     <AuthShell title="Welcome Back" subtitle="Sign in to continue your SkillCraft adventure.">
       <form onSubmit={onSubmit} className="space-y-4">
         {error && (
-          <div className="rounded-xl border border-danger-500/30 bg-danger-100 px-3.5 py-2.5 text-xs font-semibold text-danger-600">
+          <div role="alert" aria-live="polite" className="rounded-xl border border-danger-500/30 bg-danger-100 px-3.5 py-2.5 text-xs font-semibold text-danger-600">
             {error}
           </div>
         )}
@@ -169,7 +169,7 @@ export function RegisterPage({ role }: { role: 'STUDENT' | 'INSTRUCTOR' }) {
     >
       <form onSubmit={onSubmit} className="space-y-4">
         {error && (
-          <div className="rounded-xl border border-danger-500/30 bg-danger-100 px-3.5 py-2.5 text-xs font-semibold text-danger-600">
+          <div role="alert" aria-live="polite" className="rounded-xl border border-danger-500/30 bg-danger-100 px-3.5 py-2.5 text-xs font-semibold text-danger-600">
             {error}
           </div>
         )}
@@ -194,7 +194,7 @@ export function RegisterPage({ role }: { role: 'STUDENT' | 'INSTRUCTOR' }) {
             placeholder="alex@example.com"
           />
         </FormField>
-        <FormField label="Password" hint="Minimum 8 characters">
+        <FormField label="Password" hint="8–72 UTF-8 bytes with uppercase, lowercase, number, and symbol">
           <input
             type="password"
             required
@@ -229,11 +229,15 @@ export function RegisterPage({ role }: { role: 'STUDENT' | 'INSTRUCTOR' }) {
 }
 
 export function VerifyEmailPage() {
+  const { showToast } = useToast();
   const [params] = useSearchParams();
   const [token, setToken] = useState(params.get('token') ?? '');
   const [verified, setVerified] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [resendOpen, setResendOpen] = useState(false);
+  const [resendEmail, setResendEmail] = useState('');
+  const [resending, setResending] = useState(false);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -249,6 +253,21 @@ export function VerifyEmailPage() {
     }
   };
 
+  const onResend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setResending(true);
+    try {
+      const res = await authApi.resendVerification(resendEmail.trim());
+      showToast(res.message || 'If an unverified account exists, a new verification link has been sent.', 'success');
+      setResendOpen(false);
+      setResendEmail('');
+    } catch (err) {
+      showToast(extractErrorMessage(err), 'error');
+    } finally {
+      setResending(false);
+    }
+  };
+
   return (
     <AuthShell title="Email Verification" subtitle="Paste the verification token from your email.">
       {verified ? (
@@ -260,26 +279,61 @@ export function VerifyEmailPage() {
           </Link>
         </div>
       ) : (
-        <form onSubmit={onSubmit} className="space-y-4">
-          {error && (
-            <div className="rounded-xl border border-danger-500/30 bg-danger-100 px-3.5 py-2.5 text-xs font-semibold text-danger-600">
-              {error}
-            </div>
-          )}
-          <FormField label="Verification Token">
-            <input
-              type="text"
-              required
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              className={inputClassName}
-              placeholder="Paste token..."
-            />
-          </FormField>
-          <Button type="submit" className="w-full" loading={loading}>
-            Verify Email
-          </Button>
-        </form>
+        <div className="space-y-4">
+          <form onSubmit={onSubmit} className="space-y-4">
+            {error && (
+              <div role="alert" aria-live="polite" className="rounded-xl border border-danger-500/30 bg-danger-100 px-3.5 py-2.5 text-xs font-semibold text-danger-600">
+                {error}
+              </div>
+            )}
+            <FormField label="Verification Token">
+              <input
+                type="text"
+                required
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                className={inputClassName}
+                placeholder="Paste token..."
+              />
+            </FormField>
+            <Button type="submit" className="w-full" loading={loading}>
+              Verify Email
+            </Button>
+          </form>
+
+          <div className="border-t border-surface-border pt-4 text-center">
+            {!resendOpen ? (
+              <button
+                type="button"
+                onClick={() => setResendOpen(true)}
+                className="text-xs font-semibold text-violet-600 hover:underline cursor-pointer"
+              >
+                Didn&apos;t receive a token? Resend verification email
+              </button>
+            ) : (
+              <form onSubmit={onResend} className="space-y-3 text-left">
+                <FormField label="Account Email">
+                  <input
+                    type="email"
+                    required
+                    value={resendEmail}
+                    onChange={(e) => setResendEmail(e.target.value)}
+                    className={inputClassName}
+                    placeholder="you@example.com"
+                  />
+                </FormField>
+                <div className="flex gap-2">
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setResendOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" size="sm" className="flex-1" loading={resending}>
+                    Resend Link
+                  </Button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
       )}
     </AuthShell>
   );
@@ -319,7 +373,7 @@ export function ForgotPasswordPage() {
       ) : (
         <form onSubmit={onSubmit} className="space-y-4">
           {error && (
-            <div className="rounded-xl border border-danger-500/30 bg-danger-100 px-3.5 py-2.5 text-xs font-semibold text-danger-600">
+            <div role="alert" aria-live="polite" className="rounded-xl border border-danger-500/30 bg-danger-100 px-3.5 py-2.5 text-xs font-semibold text-danger-600">
               {error}
             </div>
           )}
@@ -389,14 +443,14 @@ export function ResetPasswordPage() {
       ) : (
         <form onSubmit={onSubmit} className="space-y-4">
           {error && (
-            <div className="rounded-xl border border-danger-500/30 bg-danger-100 px-3.5 py-2.5 text-xs font-semibold text-danger-600">
+            <div role="alert" aria-live="polite" className="rounded-xl border border-danger-500/30 bg-danger-100 px-3.5 py-2.5 text-xs font-semibold text-danger-600">
               {error}
             </div>
           )}
           <FormField label="Reset Token">
             <input type="text" required value={token} onChange={(e) => setToken(e.target.value)} className={inputClassName} />
           </FormField>
-          <FormField label="New Password">
+          <FormField label="New Password" hint="8–72 UTF-8 bytes with uppercase, lowercase, number, and symbol">
             <input type="password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className={inputClassName} />
           </FormField>
           <FormField label="Confirm New Password">

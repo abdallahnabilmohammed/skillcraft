@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Check, Eye, GraduationCap, Search, ShieldCheck, UserX, Users, X } from 'lucide-react';
 import { adminApi } from '../../api/endpoints';
@@ -317,15 +317,23 @@ export function AdminUsersPage() {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const [q, setQ] = useState('');
+  const [debouncedQ, setDebouncedQ] = useState('');
   const [role, setRole] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(0);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQ(q);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [q]);
+
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['admin', 'users', { q, role, status, page }],
+    queryKey: ['admin', 'users', { q: debouncedQ, role, status, page }],
     queryFn: () =>
       adminApi.listUsers({
-        q: q.trim() || undefined,
+        q: debouncedQ.trim() || undefined,
         role: role || undefined,
         status: status || undefined,
         page,

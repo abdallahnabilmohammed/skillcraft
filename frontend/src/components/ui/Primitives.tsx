@@ -1,8 +1,27 @@
-import React from 'react';
+import React, { useEffect, useId } from 'react';
+import { Link, type LinkProps } from 'react-router-dom';
 import { AlertTriangle, Loader2, RefreshCw, X } from 'lucide-react';
 
 type ButtonVariant = 'primary' | 'gold' | 'secondary' | 'ghost' | 'danger' | 'dark-glass';
 type ButtonSize = 'sm' | 'md' | 'lg';
+
+const BUTTON_BASE =
+  'inline-flex items-center justify-center gap-2 font-semibold rounded-xl transition-all duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:opacity-55 disabled:cursor-not-allowed';
+
+const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
+  primary: 'bg-magic-gradient text-white shadow-sm hover:brightness-108 active:scale-[0.99]',
+  gold: 'bg-gold-gradient text-indigo-950 font-bold shadow-sm hover:brightness-105 active:scale-[0.99]',
+  secondary: 'bg-white text-indigo-900 border border-surface-border-strong hover:bg-violet-50 hover:border-violet-400',
+  ghost: 'bg-transparent text-ink-secondary hover:bg-violet-50 hover:text-indigo-900',
+  danger: 'bg-danger-600 text-white hover:bg-danger-500',
+  'dark-glass': 'bg-white/12 text-white border border-white/20 hover:bg-white/20 backdrop-blur-md',
+};
+
+const BUTTON_SIZES: Record<ButtonSize, string> = {
+  sm: 'px-3 py-1.5 text-xs',
+  md: 'px-4 py-2.5 text-sm',
+  lg: 'px-6 py-3 text-base',
+};
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -19,33 +38,37 @@ export function Button({
   children,
   ...rest
 }: ButtonProps) {
-  const base =
-    'inline-flex items-center justify-center gap-2 font-semibold rounded-xl transition-all duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:opacity-55 disabled:cursor-not-allowed';
-
-  const variants: Record<ButtonVariant, string> = {
-    primary: 'bg-magic-gradient text-white shadow-sm hover:brightness-108 active:scale-[0.99]',
-    gold: 'bg-gold-gradient text-indigo-950 font-bold shadow-sm hover:brightness-105 active:scale-[0.99]',
-    secondary: 'bg-white text-indigo-900 border border-surface-border-strong hover:bg-violet-50 hover:border-violet-400',
-    ghost: 'bg-transparent text-ink-secondary hover:bg-violet-50 hover:text-indigo-900',
-    danger: 'bg-danger-600 text-white hover:bg-danger-500',
-    'dark-glass': 'bg-white/12 text-white border border-white/20 hover:bg-white/20 backdrop-blur-md',
-  };
-
-  const sizes: Record<ButtonSize, string> = {
-    sm: 'px-3 py-1.5 text-xs',
-    md: 'px-4 py-2.5 text-sm',
-    lg: 'px-6 py-3 text-base',
-  };
-
   return (
     <button
       disabled={disabled || loading}
-      className={`${base} ${variants[variant]} ${sizes[size]} ${className}`}
+      className={`${BUTTON_BASE} ${BUTTON_VARIANTS[variant]} ${BUTTON_SIZES[size]} ${className}`}
       {...rest}
     >
       {loading && <Loader2 className="h-4 w-4 animate-spin" />}
       {children}
     </button>
+  );
+}
+
+interface LinkButtonProps extends LinkProps {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+}
+
+export function LinkButton({
+  variant = 'primary',
+  size = 'md',
+  className = '',
+  children,
+  ...rest
+}: LinkButtonProps) {
+  return (
+    <Link
+      className={`${BUTTON_BASE} ${BUTTON_VARIANTS[variant]} ${BUTTON_SIZES[size]} ${className}`}
+      {...rest}
+    >
+      {children}
+    </Link>
   );
 }
 
@@ -110,12 +133,31 @@ export function Modal({
   dark?: boolean;
   maxWidth?: string;
 }) {
+  const titleId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-indigo-950/70 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
     >
       <div
         className={`relative w-full ${maxWidth} max-h-[90vh] overflow-y-auto rounded-2xl border p-6 shadow-2xl ${
@@ -125,7 +167,7 @@ export function Modal({
         }`}
       >
         <div className="mb-4 flex items-center justify-between gap-4">
-          <h2 className={`text-lg font-bold ${dark ? 'font-display text-white' : 'text-ink-primary'}`}>
+          <h2 id={titleId} className={`text-lg font-bold ${dark ? 'font-display text-white' : 'text-ink-primary'}`}>
             {title}
           </h2>
           <button

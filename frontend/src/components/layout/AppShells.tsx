@@ -21,7 +21,7 @@ import {
 import { useAuth } from '../../auth/AuthContext';
 import { notificationApi } from '../../api/endpoints';
 import { SkillCraftLogo } from '../brand/SkillCraftLogo';
-import { Button, Spinner } from '../ui/Primitives';
+import { Button, LinkButton, Spinner } from '../ui/Primitives';
 import type { UserRole } from '../../types/api';
 
 function homeRouteForRole(role: UserRole, approvalStatus: string | null) {
@@ -86,16 +86,12 @@ export function PublicLayout() {
               </>
             ) : (
               <>
-                <Link to="/login">
-                  <Button variant="dark-glass" size="sm">
-                    Sign In
-                  </Button>
-                </Link>
-                <Link to="/register">
-                  <Button variant="gold" size="sm">
-                    Start Adventure
-                  </Button>
-                </Link>
+                <LinkButton to="/login" variant="dark-glass" size="sm">
+                  Sign In
+                </LinkButton>
+                <LinkButton to="/register" variant="gold" size="sm">
+                  Start Adventure
+                </LinkButton>
               </>
             )}
           </div>
@@ -138,12 +134,12 @@ export function PublicLayout() {
                 </>
               ) : (
                 <div className="mt-2 flex gap-2">
-                  <Link to="/login" className="flex-1" onClick={() => setMobileOpen(false)}>
-                    <Button variant="dark-glass" size="sm" className="w-full">Sign In</Button>
-                  </Link>
-                  <Link to="/register" className="flex-1" onClick={() => setMobileOpen(false)}>
-                    <Button variant="gold" size="sm" className="w-full">Start Adventure</Button>
-                  </Link>
+                  <LinkButton to="/login" variant="dark-glass" size="sm" className="flex-1" onClick={() => setMobileOpen(false)}>
+                    Sign In
+                  </LinkButton>
+                  <LinkButton to="/register" variant="gold" size="sm" className="flex-1" onClick={() => setMobileOpen(false)}>
+                    Start Adventure
+                  </LinkButton>
                 </div>
               )}
             </div>

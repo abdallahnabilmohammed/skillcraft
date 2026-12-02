@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, BookOpen, Compass, GraduationCap, Shield, Sparkles, Star, Trophy } from 'lucide-react';
 import { discoveryApi } from '../../api/endpoints';
 import { useAuth } from '../../auth/AuthContext';
-import { Button, Card } from '../../components/ui/Primitives';
+import { Card, LinkButton } from '../../components/ui/Primitives';
 import { CourseCard } from '../../components/gamification/GamificationComponents';
 
 export function LandingPage() {
@@ -52,17 +52,13 @@ export function LandingPage() {
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Link to={user ? '/explore' : '/register'}>
-                <Button variant="gold" size="lg" className="shadow-[var(--shadow-gold)]">
-                  {user ? 'Explore Adventures' : 'Begin Your Adventure'}
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-              <Link to="/explore">
-                <Button variant="dark-glass" size="lg">
-                  <Compass className="h-4 w-4" /> Browse Courses
-                </Button>
-              </Link>
+              <LinkButton to={user ? '/explore' : '/register'} variant="gold" size="lg" className="shadow-[var(--shadow-gold)]">
+                {user ? 'Explore Adventures' : 'Begin Your Adventure'}
+                <ArrowRight className="h-4 w-4" />
+              </LinkButton>
+              <LinkButton to="/explore" variant="dark-glass" size="lg">
+                <Compass className="h-4 w-4" /> Browse Courses
+              </LinkButton>
             </div>
           </div>
 
@@ -140,9 +136,9 @@ export function LandingPage() {
               Featured Adventures
             </h2>
           </div>
-          <Link to="/explore">
-            <Button variant="secondary" size="sm">Explore Catalog</Button>
-          </Link>
+          <LinkButton to="/explore" variant="secondary" size="sm">
+            Explore Catalog
+          </LinkButton>
         </div>
 
         {featured && featured.content.length > 0 ? (
@@ -174,9 +170,9 @@ export function LandingPage() {
               Track your XP across lessons, unlock exercises by mastering 5-question checks, and defeat
               the Final Boss to level up your profile.
             </p>
-            <Link to="/register" className="mt-5 inline-block">
-              <Button variant="gold">Create Student Account</Button>
-            </Link>
+            <LinkButton to="/register" variant="gold" className="mt-5">
+              Create Student Account
+            </LinkButton>
           </div>
 
           <div className="glass-dark rounded-2xl p-8">
@@ -188,9 +184,9 @@ export function LandingPage() {
               Design structured multi-version courses with video lessons, exercises, 3-model Final Boss exams,
               enrollment approvals, and audited gradebooks.
             </p>
-            <Link to="/register/instructor" className="mt-5 inline-block">
-              <Button variant="dark-glass">Apply as Instructor</Button>
-            </Link>
+            <LinkButton to="/register/instructor" variant="dark-glass" className="mt-5">
+              Apply as Instructor
+            </LinkButton>
           </div>
         </div>
       </section>

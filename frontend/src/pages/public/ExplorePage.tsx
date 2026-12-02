@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Compass, Search, SlidersHorizontal } from 'lucide-react';
@@ -6,7 +6,7 @@ import { discoveryApi } from '../../api/endpoints';
 import { extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { useToast } from '../../components/ui/ToastContext';
-import { EmptyState, Pagination, Spinner } from '../../components/ui/Primitives';
+import { EmptyState, Pagination, QueryErrorState, Spinner } from '../../components/ui/Primitives';
 import { CourseCard } from '../../components/gamification/GamificationComponents';
 import type { CourseCatalogItem } from '../../types/api';
 
@@ -17,21 +17,29 @@ export function ExplorePage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [q, setQ] = useState(searchParams.get('q') ?? '');
+  const [debouncedQ, setDebouncedQ] = useState(q);
   const [categorySlug, setCategorySlug] = useState(searchParams.get('category') ?? '');
   const [difficultyLevel, setDifficultyLevel] = useState<string>(searchParams.get('difficulty') ?? '');
   const [sort, setSort] = useState(searchParams.get('sort') ?? 'newest');
   const [page, setPage] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQ(q);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [q]);
 
   const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
     queryFn: discoveryApi.listCategories,
   });
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['courses', 'explore', { q, categorySlug, difficultyLevel, sort, page, userId: user?.userId }],
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['courses', 'explore', { q: debouncedQ, categorySlug, difficultyLevel, sort, page, userId: user?.userId }],
     queryFn: () =>
       discoveryApi.searchCourses({
-        q: q.trim() || undefined,
+        q: debouncedQ.trim() || undefined,
         categorySlug: categorySlug || undefined,
         difficultyLevel: difficultyLevel ? Number(difficultyLevel) : undefined,
         sort,
@@ -156,12 +164,20 @@ export function ExplorePage() {
         <div className="mb-6 flex items-center justify-between text-sm text-ink-muted">
           <span className="inline-flex items-center gap-2 font-medium">
             <SlidersHorizontal className="h-4 w-4 text-violet-500" />
-            {data ? `${data.totalElements} published adventures found` : 'Loading catalog...'}
+            {data
+              ? `${data.totalElements} published ${data.totalElements === 1 ? 'adventure' : 'adventures'} found`
+              : 'Loading catalog...'}
           </span>
         </div>
 
         {isLoading ? (
           <Spinner label="Scanning realms for adventures..." />
+        ) : isError ? (
+          <QueryErrorState
+            title="Unable to load course catalog"
+            message={extractErrorMessage(error)}
+            onRetry={() => refetch()}
+          />
         ) : !data || data.content.length === 0 ? (
           <EmptyState
             icon={<Compass className="h-7 w-7" />}

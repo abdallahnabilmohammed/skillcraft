@@ -1,11 +1,11 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import axios from 'axios';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './auth/AuthContext';
 import { ToastProvider } from './components/ui/ToastContext';
 import { PortalLayout, PublicLayout } from './components/layout/AppShells';
-import { Spinner } from './components/ui/Primitives';
+import { LinkButton, Spinner } from './components/ui/Primitives';
 
 import { LandingPage } from './pages/public/LandingPage';
 import { ExplorePage } from './pages/public/ExplorePage';
@@ -96,12 +96,41 @@ const queryClient = new QueryClient({
   },
 });
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
+function NotFoundPage() {
+  return (
+    <div className="mx-auto flex min-h-[60vh] max-w-lg flex-col items-center justify-center px-4 py-16 text-center">
+      <p className="font-numeric text-6xl font-extrabold text-violet-600">404</p>
+      <h1 className="mt-3 font-display text-2xl text-indigo-900">Realm Not Found</h1>
+      <p className="mt-2 text-sm text-ink-muted">
+        The page you are looking for does not exist or may have moved.
+      </p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <LinkButton to="/" variant="gold">
+          Return Home
+        </LinkButton>
+        <LinkButton to="/explore" variant="secondary">
+          Explore Adventures
+        </LinkButton>
+      </div>
+    </div>
+  );
+}
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <AuthProvider>
           <BrowserRouter>
+            <ScrollToTop />
             <Suspense fallback={<Spinner label="Loading portal..." />}>
               <Routes>
                 {/* Public & Auth Routes */}
@@ -110,12 +139,13 @@ export function App() {
                   <Route path="/explore" element={<ExplorePage />} />
                   <Route path="/courses/:courseId" element={<CourseDetailPage />} />
                   <Route path="/login" element={<LoginPage />} />
-                  <Route path="/register" element={<RegisterPage role="STUDENT" />} />
-                  <Route path="/register/instructor" element={<RegisterPage role="INSTRUCTOR" />} />
+                  <Route path="/register" element={<RegisterPage key="student" role="STUDENT" />} />
+                  <Route path="/register/instructor" element={<RegisterPage key="instructor" role="INSTRUCTOR" />} />
                   <Route path="/verify-email" element={<VerifyEmailPage />} />
                   <Route path="/verify-email-change" element={<VerifyEmailChangePage />} />
                   <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                   <Route path="/reset-password" element={<ResetPasswordPage />} />
+                  <Route path="*" element={<NotFoundPage />} />
                 </Route>
 
                 {/* Student Portal */}
@@ -150,8 +180,6 @@ export function App() {
                   <Route path="/admin/course-approvals" element={<AdminCourseApprovalsPage />} />
                   <Route path="/admin/users" element={<AdminUsersPage />} />
                 </Route>
-
-                <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>
           </BrowserRouter>
