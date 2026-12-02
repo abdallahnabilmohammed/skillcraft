@@ -2,18 +2,19 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Compass, Play, Sparkles, Trophy } from 'lucide-react';
 import { studentApi } from '../../api/endpoints';
+import { extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
-import { Badge, Button, Card, EmptyState, Spinner } from '../../components/ui/Primitives';
+import { Badge, Button, Card, EmptyState, QueryErrorState, Spinner } from '../../components/ui/Primitives';
 import { CourseProgressBar, LevelIndicator, XpBadge } from '../../components/gamification/GamificationComponents';
 
 export function StudentDashboardPage() {
   const { user } = useAuth();
-  const { data: adventures, isLoading } = useQuery({
-    queryKey: ['student', 'adventures', { size: 6 }],
+  const { data: adventures, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['student', 'adventures', { page: 0, size: 6 }],
     queryFn: () => studentApi.listMyAdventures(0, 6),
   });
   const { data: completed } = useQuery({
-    queryKey: ['student', 'completed', { size: 3 }],
+    queryKey: ['student', 'completed', { page: 0, size: 3 }],
     queryFn: () => studentApi.listCompletedAdventures(0, 3),
   });
 
@@ -64,6 +65,12 @@ export function StudentDashboardPage() {
 
         {isLoading ? (
           <Spinner label="Loading your adventures..." />
+        ) : isError ? (
+          <QueryErrorState
+            title="Unable to load active adventures"
+            message={extractErrorMessage(error)}
+            onRetry={() => refetch()}
+          />
         ) : !adventures || adventures.content.length === 0 ? (
           <EmptyState
             icon={<Compass className="h-7 w-7" />}

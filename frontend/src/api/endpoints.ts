@@ -167,6 +167,8 @@ export const instructorApi = {
     versionId: number,
     payload: { name: string; description: string; categoryId: number; targetAudience: string; difficultyLevel: number }
   ) => api.put<CourseVersionDetail>(`/instructor/courses/${courseId}/versions/${versionId}`, payload).then((r) => r.data),
+  deleteDraftVersion: (courseId: number, versionId: number) =>
+    api.delete<MessageResponse>(`/instructor/courses/${courseId}/versions/${versionId}`).then((r) => r.data),
   uploadCourseImage: (courseId: number, versionId: number, file: File) => {
     const fd = new FormData();
     fd.append('file', file);
@@ -190,6 +192,14 @@ export const instructorApi = {
     versionId: number,
     payload: { title: string; description?: string; videoSourceType: VideoSourceType; videoMediaPublicId?: string; externalVideoUrl?: string }
   ) => api.post<CourseVersionDetail>(`/instructor/courses/${courseId}/versions/${versionId}/lessons`, payload).then((r) => r.data),
+  updateLesson: (
+    courseId: number,
+    versionId: number,
+    lessonId: number,
+    payload: { title: string; description?: string; videoSourceType: VideoSourceType; videoMediaPublicId?: string; externalVideoUrl?: string }
+  ) => api.put<CourseVersionDetail>(`/instructor/courses/${courseId}/versions/${versionId}/lessons/${lessonId}`, payload).then((r) => r.data),
+  reorderLessons: (courseId: number, versionId: number, orderedIds: number[]) =>
+    api.put<CourseVersionDetail>(`/instructor/courses/${courseId}/versions/${versionId}/lessons/reorder`, { orderedIds }).then((r) => r.data),
   deleteLesson: (courseId: number, versionId: number, lessonId: number) =>
     api.delete<CourseVersionDetail>(`/instructor/courses/${courseId}/versions/${versionId}/lessons/${lessonId}`).then((r) => r.data),
   upsertCheck: (courseId: number, versionId: number, lessonId: number, questions: QuestionDraftInput[]) =>

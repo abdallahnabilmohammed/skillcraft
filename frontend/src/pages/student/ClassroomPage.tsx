@@ -16,7 +16,7 @@ import { authApi, studentApi } from '../../api/endpoints';
 import { extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { useToast } from '../../components/ui/ToastContext';
-import { Badge, Button, Card, Spinner } from '../../components/ui/Primitives';
+import { Badge, Button, Card, QueryErrorState, Spinner } from '../../components/ui/Primitives';
 import { CourseProgressBar, XpBadge } from '../../components/gamification/GamificationComponents';
 import type { AssessmentSubmissionResult, StudentAssessmentView } from '../../types/api';
 
@@ -35,7 +35,13 @@ export function ClassroomPage() {
   const [lastResult, setLastResult] = useState<AssessmentSubmissionResult | null>(null);
   const heartbeatIntervalRef = useRef<number | null>(null);
 
-  const { data: classroom, isLoading } = useQuery({
+  const {
+    data: classroom,
+    isLoading,
+    isError: classroomError,
+    error: classroomErrObj,
+    refetch: refetchClassroom,
+  } = useQuery({
     queryKey: ['classroom', id],
     queryFn: () => studentApi.getClassroom(id),
     enabled: Number.isFinite(id),
@@ -50,20 +56,6 @@ export function ClassroomPage() {
     }
   }, [classroom, selectedLessonKey]);
 
-  // Cleanup 10-min video playback heartbeat (D9)
-  useEffect(() => {
-    return () => {
-      if (heartbeatIntervalRef.current) window.clearInterval(heartbeatIntervalRef.current);
-    };
-  }, []);
-
-  const startVideoHeartbeat = () => {
-    if (heartbeatIntervalRef.current) return;
-    heartbeatIntervalRef.current = window.setInterval(() => {
-      authApi.heartbeat().catch(() => undefined);
-    }, 10 * 60 * 1000);
-  };
-
   const stopVideoHeartbeat = () => {
     if (heartbeatIntervalRef.current) {
       window.clearInterval(heartbeatIntervalRef.current);
@@ -71,7 +63,37 @@ export function ClassroomPage() {
     }
   };
 
-  const { data: assessment, isLoading: loadingAssessment } = useQuery<StudentAssessmentView>({
+  const startVideoHeartbeat = () => {
+    if (heartbeatIntervalRef.current) return;
+    heartbeatIntervalRef.current = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        authApi.heartbeat().catch(() => undefined);
+      }
+    }, 10 * 60 * 1000);
+  };
+
+  // M8: Always stop heartbeat on lesson/tab change or unmount; keep session alive while viewing YouTube/Vimeo iframes
+  useEffect(() => {
+    stopVideoHeartbeat();
+    if (
+      activeTab === 'video' &&
+      activeLesson?.videoSourceType === 'EXTERNAL_URL' &&
+      activeLesson.externalVideoEmbedUrl
+    ) {
+      startVideoHeartbeat();
+    }
+    return () => {
+      stopVideoHeartbeat();
+    };
+  }, [activeTab, activeLesson?.lessonKey, activeLesson?.videoSourceType, activeLesson?.externalVideoEmbedUrl]);
+
+  const {
+    data: assessment,
+    isLoading: loadingAssessment,
+    isError: assessmentError,
+    error: assessmentErrObj,
+    refetch: refetchAssessment,
+  } = useQuery<StudentAssessmentView>({
     queryKey: ['classroom', id, activeLesson?.lessonKey, activeTab],
     queryFn: () =>
       activeTab === 'check'
@@ -128,6 +150,7 @@ export function ClassroomPage() {
   });
 
   const switchLesson = (lessonKey: string) => {
+    stopVideoHeartbeat();
     setSelectedLessonKey(lessonKey);
     setActiveTab('video');
     setSelectedAnswers({});
@@ -135,20 +158,42 @@ export function ClassroomPage() {
   };
 
   const switchTab = (tab: LessonTab) => {
+    if (tab !== 'video') stopVideoHeartbeat();
     setActiveTab(tab);
     setSelectedAnswers({});
     setLastResult(null);
   };
 
+  const handleSubmitAssessment = () => {
+    const total = assessment?.questions.length ?? 0;
+    const answered = (assessment?.questions ?? []).filter((q) => selectedAnswers[q.questionId] != null).length;
+    const unanswered = total - answered;
+    if (unanswered > 0) {
+      const ok = window.confirm(
+        `You have ${unanswered} unanswered question${unanswered === 1 ? '' : 's'} (${answered}/${total} answered). Unanswered questions are graded as incorrect. Submit anyway?`
+      );
+      if (!ok) return;
+    }
+    submitAssessmentMutation.mutate();
+  };
+
   if (isLoading) return <Spinner label="Entering your classroom..." />;
-  if (!classroom) {
+  if (classroomError || !classroom) {
     return (
-      <Card className="p-8 text-center">
-        <p className="text-sm text-ink-muted">Unable to load classroom. Ensure you have started this adventure.</p>
-        <Link to="/student/adventures" className="mt-4 inline-block">
-          <Button>Back to My Adventures</Button>
-        </Link>
-      </Card>
+      <QueryErrorState
+        title="Unable to load classroom"
+        message={
+          classroomError
+            ? extractErrorMessage(classroomErrObj)
+            : 'Ensure you have started this adventure before entering the classroom.'
+        }
+        onRetry={() => refetchClassroom()}
+        action={
+          <Link to="/student/adventures">
+            <Button size="sm">Back to My Adventures</Button>
+          </Link>
+        }
+      />
     );
   }
 
@@ -458,17 +503,29 @@ export function ClassroomPage() {
                     })}
                   </div>
 
-                  <div className="flex justify-end">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-xs font-semibold text-ink-muted">
+                      Answered{' '}
+                      <strong className="font-numeric text-ink-primary">
+                        {assessment.questions.filter((q) => selectedAnswers[q.questionId] != null).length} / {assessment.questions.length}
+                      </strong>
+                    </span>
                     <Button
                       variant={activeTab === 'check' ? 'primary' : 'gold'}
                       size="lg"
                       loading={submitAssessmentMutation.isPending}
-                      onClick={() => submitAssessmentMutation.mutate()}
+                      onClick={handleSubmitAssessment}
                     >
                       Submit {activeTab === 'check' ? 'Lesson Check' : 'Exercise'}
                     </Button>
                   </div>
                 </Card>
+              ) : assessmentError ? (
+                <QueryErrorState
+                  title="Unable to load assessment"
+                  message={extractErrorMessage(assessmentErrObj)}
+                  onRetry={() => refetchAssessment()}
+                />
               ) : null}
             </>
           )}

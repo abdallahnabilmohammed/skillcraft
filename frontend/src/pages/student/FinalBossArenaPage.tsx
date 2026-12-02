@@ -6,7 +6,7 @@ import { studentApi } from '../../api/endpoints';
 import { extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { useToast } from '../../components/ui/ToastContext';
-import { Badge, Button, Modal, Spinner } from '../../components/ui/Primitives';
+import { Badge, Button, Modal, QueryErrorState, Spinner } from '../../components/ui/Primitives';
 import type { FinalBossAttemptView, FinalBossSubmissionResult } from '../../types/api';
 
 export function FinalBossArenaPage() {
@@ -20,7 +20,13 @@ export function FinalBossArenaPage() {
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [result, setResult] = useState<FinalBossSubmissionResult | null>(null);
 
-  const { data: status, isLoading } = useQuery({
+  const {
+    data: status,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ['finalBoss', id],
     queryFn: () => studentApi.getFinalBossStatus(id),
     enabled: Number.isFinite(id),
@@ -57,7 +63,35 @@ export function FinalBossArenaPage() {
     onError: (err) => showToast(extractErrorMessage(err), 'error'),
   });
 
+  const handleSubmitFinalBoss = () => {
+    if (!activeAttempt) return;
+    const total = activeAttempt.questions.length;
+    const answered = activeAttempt.questions.filter((q) => answers[q.questionId] != null).length;
+    const unanswered = total - answered;
+    if (unanswered > 0) {
+      const ok = window.confirm(
+        `Warning: You have ${unanswered} unanswered question${unanswered === 1 ? '' : 's'} (${answered}/${total} answered). Unanswered questions are marked incorrect, and failing 3 Final Boss attempts resets your course progress to 0%. Submit anyway?`
+      );
+      if (!ok) return;
+    }
+    submitMutation.mutate();
+  };
+
   if (isLoading) return <Spinner label="Entering the Final Boss sanctuary..." />;
+  if (isError || !status) {
+    return (
+      <QueryErrorState
+        title="Unable to load Final Boss status"
+        message={isError ? extractErrorMessage(error) : 'Could not retrieve Final Boss exam details.'}
+        onRetry={() => refetch()}
+        action={
+          <Link to={`/learn/${id}`}>
+            <Button size="sm">Return to Classroom</Button>
+          </Link>
+        }
+      />
+    );
+  }
 
   return (
     <div className="relative min-h-[calc(100vh-8rem)] overflow-hidden rounded-3xl bg-indigo-950 text-white shadow-2xl">
@@ -169,13 +203,19 @@ export function FinalBossArenaPage() {
               ))}
             </div>
 
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-white/80">
+                Answered{' '}
+                <strong className="font-numeric text-gold-300">
+                  {activeAttempt.questions.filter((q) => answers[q.questionId] != null).length} / {activeAttempt.questions.length}
+                </strong>
+              </span>
               <Button
                 variant="gold"
                 size="lg"
                 className="shadow-[var(--shadow-gold)]"
                 loading={submitMutation.isPending}
-                onClick={() => submitMutation.mutate()}
+                onClick={handleSubmitFinalBoss}
               >
                 <Shield className="h-4 w-4" /> Submit Final Boss Exam
               </Button>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -11,7 +11,6 @@ import {
   EyeOff,
   FilePlus2,
   GitBranch,
-  GraduationCap,
   Plus,
   RefreshCw,
   Trash2,
@@ -23,7 +22,18 @@ import { authApi, discoveryApi, instructorApi } from '../../api/endpoints';
 import { extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { useToast } from '../../components/ui/ToastContext';
-import { Badge, Button, Card, EmptyState, FormField, Modal, Spinner, inputClassName } from '../../components/ui/Primitives';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  FormField,
+  Modal,
+  Pagination,
+  QueryErrorState,
+  Spinner,
+  inputClassName,
+} from '../../components/ui/Primitives';
 
 export function InstructorStatusPage() {
   const { user, refreshProfile } = useAuth();
@@ -74,12 +84,18 @@ export function InstructorStatusPage() {
 }
 
 export function InstructorDashboardPage() {
-  const { data: courses, isLoading: loadingCourses } = useQuery({
-    queryKey: ['instructor', 'courses'],
+  const {
+    data: courses,
+    isLoading: loadingCourses,
+    isError: coursesError,
+    error: coursesErrObj,
+    refetch: refetchCourses,
+  } = useQuery({
+    queryKey: ['instructor', 'courses', { page: 0, size: 50 }],
     queryFn: () => instructorApi.listMyCourses(0, 50),
   });
   const { data: pendingReqs } = useQuery({
-    queryKey: ['instructor', 'pendingRequests', { size: 10 }],
+    queryKey: ['instructor', 'pendingRequests', { page: 0, size: 10 }],
     queryFn: () => instructorApi.listPendingEnrollments(undefined, 0, 10),
   });
 
@@ -118,6 +134,12 @@ export function InstructorDashboardPage() {
 
       {loadingCourses ? (
         <Spinner />
+      ) : coursesError ? (
+        <QueryErrorState
+          title="Unable to load instructor courses"
+          message={extractErrorMessage(coursesErrObj)}
+          onRetry={() => refetchCourses()}
+        />
       ) : (
         <Card surface="pro" className="p-6">
           <div className="mb-4 flex items-center justify-between">
@@ -176,6 +198,7 @@ export function InstructorCoursesPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
 
   const [name, setName] = useState('');
@@ -189,9 +212,9 @@ export function InstructorCoursesPage() {
     queryFn: discoveryApi.listCategories,
   });
 
-  const { data: courses, isLoading } = useQuery({
-    queryKey: ['instructor', 'courses'],
-    queryFn: () => instructorApi.listMyCourses(0, 50),
+  const { data: courses, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['instructor', 'courses', { page, size: 20 }],
+    queryFn: () => instructorApi.listMyCourses(page, 20),
   });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['instructor', 'courses'] });
@@ -265,6 +288,12 @@ export function InstructorCoursesPage() {
 
       {isLoading ? (
         <Spinner />
+      ) : isError ? (
+        <QueryErrorState
+          title="Unable to load courses"
+          message={extractErrorMessage(error)}
+          onRetry={() => refetch()}
+        />
       ) : !courses || courses.content.length === 0 ? (
         <EmptyState
           icon={<BookOpen className="h-7 w-7" />}
@@ -349,6 +378,7 @@ export function InstructorCoursesPage() {
               </Card>
             );
           })}
+          <Pagination page={courses.page} totalPages={courses.totalPages} onPageChange={setPage} />
         </div>
       )}
 
@@ -400,10 +430,11 @@ export function InstructorCoursesPage() {
 export function InstructorEnrollmentRequestsPage() {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(0);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['instructor', 'pendingRequests', { size: 50 }],
-    queryFn: () => instructorApi.listPendingEnrollments(undefined, 0, 50),
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['instructor', 'pendingRequests', { page, size: 20 }],
+    queryFn: () => instructorApi.listPendingEnrollments(undefined, page, 20),
   });
 
   const invalidate = () => {
@@ -437,6 +468,12 @@ export function InstructorEnrollmentRequestsPage() {
 
       {isLoading ? (
         <Spinner />
+      ) : isError ? (
+        <QueryErrorState
+          title="Unable to load enrollment requests"
+          message={extractErrorMessage(error)}
+          onRetry={() => refetch()}
+        />
       ) : !data || data.content.length === 0 ? (
         <EmptyState
           icon={<UserCheck className="h-7 w-7" />}
@@ -477,6 +514,7 @@ export function InstructorEnrollmentRequestsPage() {
               </div>
             </Card>
           ))}
+          <Pagination page={data.page} totalPages={data.totalPages} onPageChange={setPage} />
         </div>
       )}
     </div>
@@ -486,10 +524,11 @@ export function InstructorEnrollmentRequestsPage() {
 export function InstructorCourseRosterPage() {
   const { courseId } = useParams();
   const id = Number(courseId);
+  const [page, setPage] = useState(0);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['instructor', 'roster', id],
-    queryFn: () => instructorApi.listCourseStudents(id),
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['instructor', 'roster', id, { page, size: 20 }],
+    queryFn: () => instructorApi.listCourseStudents(id, undefined, page, 20),
     enabled: Number.isFinite(id),
   });
 
@@ -504,44 +543,53 @@ export function InstructorCourseRosterPage() {
 
       {isLoading ? (
         <Spinner />
+      ) : isError ? (
+        <QueryErrorState
+          title="Unable to load course roster"
+          message={extractErrorMessage(error)}
+          onRetry={() => refetch()}
+        />
       ) : !data || data.content.length === 0 ? (
         <EmptyState icon={<Users className="h-7 w-7" />} title="No Enrolled Students Yet" description="Approved students will appear here." />
       ) : (
-        <Card surface="pro" className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-surface-border bg-surface-subtle/60 text-xs font-bold uppercase text-ink-muted">
-              <tr>
-                <th className="px-4 py-3">Student</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Progress</th>
-                <th className="px-4 py-3">Course XP</th>
-                <th className="px-4 py-3 text-right">Gradebook</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-surface-border">
-              {data.content.map((s) => (
-                <tr key={s.enrollmentId} className="hover:bg-violet-50/30">
-                  <td className="px-4 py-3">
-                    <p className="font-bold text-ink-primary">{s.studentName}</p>
-                    <p className="text-xs text-ink-muted">{s.studentEmail}</p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge tone={s.status === 'COMPLETED' ? 'gold' : s.status === 'IN_PROGRESS' ? 'electric' : 'neutral'}>
-                      {s.status}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-3 font-numeric font-bold">{Number(s.progressPercentage).toFixed(0)}%</td>
-                  <td className="px-4 py-3 font-numeric font-bold text-warning-600">{s.currentCourseXp} XP</td>
-                  <td className="px-4 py-3 text-right">
-                    <Link to={`/instructor/courses/${id}/enrollments/${s.enrollmentId}/grades`}>
-                      <Button variant="secondary" size="sm">Open Gradebook</Button>
-                    </Link>
-                  </td>
+        <>
+          <Card surface="pro" className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-surface-border bg-surface-subtle/60 text-xs font-bold uppercase text-ink-muted">
+                <tr>
+                  <th className="px-4 py-3">Student</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Progress</th>
+                  <th className="px-4 py-3">Course XP</th>
+                  <th className="px-4 py-3 text-right">Gradebook</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+              </thead>
+              <tbody className="divide-y divide-surface-border">
+                {data.content.map((s) => (
+                  <tr key={s.enrollmentId} className="hover:bg-violet-50/30">
+                    <td className="px-4 py-3">
+                      <p className="font-bold text-ink-primary">{s.studentName}</p>
+                      <p className="text-xs text-ink-muted">{s.studentEmail}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge tone={s.status === 'COMPLETED' ? 'gold' : s.status === 'IN_PROGRESS' ? 'electric' : 'neutral'}>
+                        {s.status}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3 font-numeric font-bold">{Number(s.progressPercentage).toFixed(0)}%</td>
+                    <td className="px-4 py-3 font-numeric font-bold text-warning-600">{s.currentCourseXp} XP</td>
+                    <td className="px-4 py-3 text-right">
+                      <Link to={`/instructor/courses/${id}/enrollments/${s.enrollmentId}/grades`}>
+                        <Button variant="secondary" size="sm">Open Gradebook</Button>
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+          <Pagination page={data.page} totalPages={data.totalPages} onPageChange={setPage} />
+        </>
       )}
     </div>
   );
@@ -554,15 +602,41 @@ export function StudentGradebookPage() {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
 
-  const [editTarget, setEditTarget] = useState<{ attemptId: number; current: number; max: number; type: string } | null>(null);
+  const [editTarget, setEditTarget] = useState<{ attemptId: number; current: number; max: number; label: string } | null>(null);
   const [newCorrectCount, setNewCorrectCount] = useState(0);
   const [reason, setReason] = useState('');
 
-  const { data: gradebook, isLoading } = useQuery({
+  const {
+    data: gradebook,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ['instructor', 'gradebook', cId, eId],
     queryFn: () => instructorApi.getGradebook(cId, eId),
     enabled: Number.isFinite(cId) && Number.isFinite(eId),
   });
+
+  // M12: Load course versions to map lessonKey -> human-readable lesson order & title
+  const { data: versions = [] } = useQuery({
+    queryKey: ['instructor', 'versions', cId],
+    queryFn: () => instructorApi.listVersions(cId),
+    enabled: Number.isFinite(cId),
+  });
+
+  const lessonLabelByKey = useMemo(() => {
+    const map = new Map<string, string>();
+    // versions are ordered newest-first; keep newest title if lesson exists across versions
+    for (const v of versions) {
+      for (const l of v.lessons) {
+        if (!map.has(l.lessonKey)) {
+          map.set(l.lessonKey, `Lesson ${l.displayOrder}: ${l.title}`);
+        }
+      }
+    }
+    return map;
+  }, [versions]);
 
   const editMutation = useMutation({
     mutationFn: () => instructorApi.editGrade(editTarget!.attemptId, newCorrectCount, reason),
@@ -576,7 +650,20 @@ export function StudentGradebookPage() {
   });
 
   if (isLoading) return <Spinner />;
-  if (!gradebook) return null;
+  if (isError || !gradebook) {
+    return (
+      <QueryErrorState
+        title="Unable to load student gradebook"
+        message={isError ? extractErrorMessage(error) : 'The requested student gradebook could not be found.'}
+        onRetry={() => refetch()}
+        action={
+          <Link to={`/instructor/courses/${cId}/students`}>
+            <Button size="sm">Back to Course Roster</Button>
+          </Link>
+        }
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -610,43 +697,68 @@ export function StudentGradebookPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-surface-border">
-            {gradebook.activeCycleAttempts.map((a) => (
-              <tr key={a.attemptId}>
-                <td className="px-4 py-3">
-                  <span className="font-semibold text-ink-primary">{a.assessmentType.replaceAll('_', ' ')}</span>
-                  {a.reviewPractice && <Badge tone="neutral" className="ml-2">Review Practice</Badge>}
-                  {a.gradeOverridden && <Badge tone="warning" className="ml-2">Overridden</Badge>}
-                </td>
-                <td className="px-4 py-3 font-numeric font-bold">#{a.attemptNumber}</td>
-                <td className="px-4 py-3 font-numeric font-bold">
-                  {a.effectiveCorrectCount}/{a.totalQuestions} ({Number(a.effectiveScorePercentage).toFixed(0)}%)
-                </td>
-                <td className="px-4 py-3">
-                  <Badge tone={a.passed ? 'success' : 'danger'}>{a.passed ? 'Passed' : 'Failed'}</Badge>
-                </td>
-                <td className="px-4 py-3 text-right">
-                  {a.editable ? (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        setEditTarget({
-                          attemptId: a.attemptId,
-                          current: a.effectiveCorrectCount,
-                          max: a.totalQuestions,
-                          type: a.assessmentType,
-                        });
-                        setNewCorrectCount(a.effectiveCorrectCount);
-                      }}
-                    >
-                      Edit Grade
-                    </Button>
-                  ) : (
-                    <span className="text-xs text-ink-muted">Locked</span>
-                  )}
-                </td>
-              </tr>
-            ))}
+            {gradebook.activeCycleAttempts.map((a) => {
+              const typeLabel =
+                a.assessmentType === 'LESSON_CHECK'
+                  ? 'Lesson Check'
+                  : a.assessmentType === 'LESSON_EXERCISE'
+                  ? 'Lesson Exercise'
+                  : 'Final Boss Exam';
+              const contextLabel =
+                a.assessmentType === 'FINAL_BOSS_MODEL'
+                  ? a.modelSlot != null
+                    ? `Model #${a.modelSlot}`
+                    : 'Final Boss Model'
+                  : a.lessonKey
+                  ? lessonLabelByKey.get(a.lessonKey) ?? `Lesson (${a.lessonKey.slice(0, 8)})`
+                  : null;
+              const fullLabel = contextLabel ? `${typeLabel} — ${contextLabel}` : typeLabel;
+              return (
+                <tr key={a.attemptId}>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold text-ink-primary">{typeLabel}</span>
+                      {contextLabel && <Badge tone={a.assessmentType === 'FINAL_BOSS_MODEL' ? 'violet' : 'electric'}>{contextLabel}</Badge>}
+                      {a.reviewPractice && <Badge tone="neutral">Review Practice</Badge>}
+                      {a.gradeOverridden && <Badge tone="warning">Overridden</Badge>}
+                    </div>
+                    {a.submittedAt && (
+                      <p className="mt-0.5 text-[11px] text-ink-muted">
+                        Submitted {new Date(a.submittedAt).toLocaleString()}
+                      </p>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 font-numeric font-bold">#{a.attemptNumber}</td>
+                  <td className="px-4 py-3 font-numeric font-bold">
+                    {a.effectiveCorrectCount}/{a.totalQuestions} ({Number(a.effectiveScorePercentage).toFixed(0)}%)
+                  </td>
+                  <td className="px-4 py-3">
+                    <Badge tone={a.passed ? 'success' : 'danger'}>{a.passed ? 'Passed' : 'Failed'}</Badge>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    {a.editable ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setEditTarget({
+                            attemptId: a.attemptId,
+                            current: a.effectiveCorrectCount,
+                            max: a.totalQuestions,
+                            label: fullLabel,
+                          });
+                          setNewCorrectCount(a.effectiveCorrectCount);
+                        }}
+                      >
+                        Edit Grade
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-ink-muted">Locked</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </Card>
@@ -672,7 +784,7 @@ export function StudentGradebookPage() {
         )}
       </Card>
 
-      <Modal open={!!editTarget} onClose={() => setEditTarget(null)} title="Edit Attempt Grade (Audited)">
+      <Modal open={!!editTarget} onClose={() => setEditTarget(null)} title={`Edit Grade: ${editTarget?.label ?? ''}`}>
         {editTarget && (
           <form
             onSubmit={(e) => {

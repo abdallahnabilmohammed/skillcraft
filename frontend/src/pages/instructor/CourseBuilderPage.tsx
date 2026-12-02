@@ -1,9 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   CheckCircle2,
+  Edit3,
   FileText,
   Plus,
   Send,
@@ -15,7 +18,16 @@ import {
 import { discoveryApi, instructorApi, type QuestionDraftInput } from '../../api/endpoints';
 import { extractErrorMessage } from '../../api/client';
 import { useToast } from '../../components/ui/ToastContext';
-import { Badge, Button, Card, FormField, Modal, Spinner, inputClassName } from '../../components/ui/Primitives';
+import {
+  Badge,
+  Button,
+  Card,
+  FormField,
+  Modal,
+  QueryErrorState,
+  Spinner,
+  inputClassName,
+} from '../../components/ui/Primitives';
 import type { LessonDetail, VideoSourceType } from '../../types/api';
 
 function makeEmptyQuestion(idx: number): QuestionDraftInput {
@@ -31,6 +43,7 @@ function makeEmptyQuestion(idx: number): QuestionDraftInput {
 
 export function CourseBuilderPage() {
   const { courseId, versionId } = useParams();
+  const navigate = useNavigate();
   const cId = Number(courseId);
   const vId = Number(versionId);
   const { showToast } = useToast();
@@ -41,14 +54,29 @@ export function CourseBuilderPage() {
     queryFn: discoveryApi.listCategories,
   });
 
-  const { data: version, isLoading } = useQuery({
+  const {
+    data: version,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ['instructor', 'version', cId, vId],
     queryFn: () => instructorApi.getVersion(cId, vId),
     enabled: Number.isFinite(cId) && Number.isFinite(vId),
   });
 
-  // Add lesson modal state
+  // Edit course metadata modal state (M7.4)
+  const [metadataModalOpen, setMetadataModalOpen] = useState(false);
+  const [metaName, setMetaName] = useState('');
+  const [metaDesc, setMetaDesc] = useState('');
+  const [metaCategoryId, setMetaCategoryId] = useState('');
+  const [metaAudience, setMetaAudience] = useState('');
+  const [metaDifficulty, setMetaDifficulty] = useState(2);
+
+  // Add / Edit lesson modal state (M7.1, M7.4)
   const [lessonModalOpen, setLessonModalOpen] = useState(false);
+  const [editingLesson, setEditingLesson] = useState<LessonDetail | null>(null);
   const [lessonTitle, setLessonTitle] = useState('');
   const [lessonDesc, setLessonDesc] = useState('');
   const [videoType, setVideoType] = useState<VideoSourceType>('EXTERNAL_URL');
@@ -65,7 +93,7 @@ export function CourseBuilderPage() {
   const [questionsDraft, setQuestionsDraft] = useState<QuestionDraftInput[]>([]);
   const [exercisePassCount, setExercisePassCount] = useState(1);
 
-  // Final Boss config state (synced from server config so inputs remain editable)
+  // Final Boss config state (H9.1: synced from server config so inputs remain editable)
   const [bossQPerModel, setBossQPerModel] = useState(5);
   const [bossPassPct, setBossPassPct] = useState(70);
 
@@ -83,6 +111,63 @@ export function CourseBuilderPage() {
     queryClient.invalidateQueries({ queryKey: ['instructor', 'version', cId, vId] });
     queryClient.invalidateQueries({ queryKey: ['instructor', 'courses'] });
   };
+
+  const openMetadataModal = () => {
+    if (!version) return;
+    setMetaName(version.name);
+    setMetaDesc(version.description);
+    setMetaCategoryId(String(version.category.id));
+    setMetaAudience(version.targetAudience);
+    setMetaDifficulty(version.difficultyLevel);
+    setMetadataModalOpen(true);
+  };
+
+  const openAddLessonModal = () => {
+    setEditingLesson(null);
+    setLessonTitle('');
+    setLessonDesc('');
+    setVideoType('EXTERNAL_URL');
+    setExternalUrl('');
+    setUploadedVideoPublicId('');
+    setLessonModalOpen(true);
+  };
+
+  const openEditLessonModal = (lesson: LessonDetail) => {
+    setEditingLesson(lesson);
+    setLessonTitle(lesson.title);
+    setLessonDesc(lesson.description ?? '');
+    setVideoType(lesson.videoSourceType);
+    setExternalUrl(lesson.externalVideoEmbedUrl ?? '');
+    setUploadedVideoPublicId(lesson.videoMediaPublicId ?? '');
+    setLessonModalOpen(true);
+  };
+
+  const updateMetadataMutation = useMutation({
+    mutationFn: () =>
+      instructorApi.updateMetadata(cId, vId, {
+        name: metaName.trim(),
+        description: metaDesc.trim(),
+        categoryId: Number(metaCategoryId || version?.category.id),
+        targetAudience: metaAudience.trim(),
+        difficultyLevel: metaDifficulty,
+      }),
+    onSuccess: () => {
+      invalidate();
+      setMetadataModalOpen(false);
+      showToast('Course details updated!', 'success');
+    },
+    onError: (err) => showToast(extractErrorMessage(err), 'error'),
+  });
+
+  const deleteDraftVersionMutation = useMutation({
+    mutationFn: () => instructorApi.deleteDraftVersion(cId, vId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['instructor', 'courses'] });
+      showToast('Draft update version deleted.', 'info');
+      navigate('/instructor/courses');
+    },
+    onError: (err) => showToast(extractErrorMessage(err), 'error'),
+  });
 
   const imageMutation = useMutation({
     mutationFn: (file: File) => instructorApi.uploadCourseImage(cId, vId, file),
@@ -102,23 +187,37 @@ export function CourseBuilderPage() {
     onError: (err) => showToast(extractErrorMessage(err), 'error'),
   });
 
-  const addLessonMutation = useMutation({
-    mutationFn: () =>
-      instructorApi.addLesson(cId, vId, {
-        title: lessonTitle,
-        description: lessonDesc,
+  const saveLessonMutation = useMutation({
+    mutationFn: () => {
+      const payload = {
+        title: lessonTitle.trim(),
+        description: lessonDesc.trim() || undefined,
         videoSourceType: videoType,
         videoMediaPublicId: videoType === 'UPLOADED_FILE' ? uploadedVideoPublicId : undefined,
-        externalVideoUrl: videoType === 'EXTERNAL_URL' ? externalUrl : undefined,
-      }),
+        externalVideoUrl: videoType === 'EXTERNAL_URL' ? externalUrl.trim() : undefined,
+      };
+      return editingLesson
+        ? instructorApi.updateLesson(cId, vId, editingLesson.id, payload)
+        : instructorApi.addLesson(cId, vId, payload);
+    },
     onSuccess: () => {
       invalidate();
       setLessonModalOpen(false);
+      setEditingLesson(null);
       setLessonTitle('');
       setLessonDesc('');
       setExternalUrl('');
       setUploadedVideoPublicId('');
-      showToast('Lesson added!', 'success');
+      showToast(editingLesson ? 'Lesson updated!' : 'Lesson added!', 'success');
+    },
+    onError: (err) => showToast(extractErrorMessage(err), 'error'),
+  });
+
+  const reorderLessonsMutation = useMutation({
+    mutationFn: (orderedIds: number[]) => instructorApi.reorderLessons(cId, vId, orderedIds),
+    onSuccess: () => {
+      invalidate();
+      showToast('Lesson order updated.', 'success');
     },
     onError: (err) => showToast(extractErrorMessage(err), 'error'),
   });
@@ -195,21 +294,60 @@ export function CourseBuilderPage() {
   });
 
   if (isLoading) return <Spinner label="Loading course builder..." />;
-  if (!version) return null;
+  if (isError || !version) {
+    return (
+      <QueryErrorState
+        title="Unable to load course version"
+        message={isError ? extractErrorMessage(error) : 'The requested course version could not be found.'}
+        onRetry={() => refetch()}
+        action={
+          <Link to="/instructor/courses">
+            <Button size="sm">Back to My Courses</Button>
+          </Link>
+        }
+      />
+    );
+  }
 
   const editable = version.approvalStatus === 'DRAFT' || version.approvalStatus === 'REJECTED';
+  const canDeleteDraftVersion = version.versionNumber > 1 && version.approvalStatus === 'DRAFT';
+
+  const handleMoveLesson = (index: number, direction: -1 | 1) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= version.lessons.length) return;
+    const ids = version.lessons.map((l) => l.id);
+    const [moved] = ids.splice(index, 1);
+    ids.splice(targetIdx, 0, moved);
+    reorderLessonsMutation.mutate(ids);
+  };
+
+  const handleSaveBossConfig = () => {
+    const existingConfiguredCount = version.finalBossModels.reduce((acc, m) => acc + m.questions.length, 0);
+    const previousQCount = version.finalBossConfig?.questionsPerModel;
+    if (previousQCount !== undefined && bossQPerModel !== previousQCount && existingConfiguredCount > 0) {
+      const ok = window.confirm(
+        `Changing Questions per Model from ${previousQCount} to ${bossQPerModel} requires adjusting your existing Final Boss models (${
+          bossQPerModel < previousQCount
+            ? 'extra questions past the new count will be trimmed when you re-save each model'
+            : 'existing questions will be kept and new blank slots added'
+        }). Continue?`
+      );
+      if (!ok) return;
+    }
+    bossConfigMutation.mutate();
+  };
 
   const openCheckEditor = (lesson: LessonDetail) => {
     const existing = lesson.lessonCheck?.questions ?? [];
-    const qs: QuestionDraftInput[] =
-      existing.length === 5
-        ? existing.map((q) => ({
-            questionType: q.questionType,
-            questionText: q.questionText,
-            options: q.options.map((o) => ({ optionText: o.optionText, correct: o.correct })),
-          }))
-        : Array.from({ length: 5 }, (_, i) => makeEmptyQuestion(i + 1));
-    setQuestionsDraft(qs);
+    const mapped = existing.slice(0, 5).map((q) => ({
+      questionType: q.questionType,
+      questionText: q.questionText,
+      options: q.options.map((o) => ({ optionText: o.optionText, correct: o.correct })),
+    }));
+    while (mapped.length < 5) {
+      mapped.push(makeEmptyQuestion(mapped.length + 1));
+    }
+    setQuestionsDraft(mapped);
     setAssessmentModal({ kind: 'check', lesson });
   };
 
@@ -228,18 +366,30 @@ export function CourseBuilderPage() {
     setAssessmentModal({ kind: 'exercise', lesson });
   };
 
+  // M7.2: Preserve existing questions instead of wiping them when questionsPerModel changes
   const openBossModelEditor = (slot: number) => {
-    const targetCount = version.finalBossConfig?.questionsPerModel ?? bossQPerModel;
+    const targetCount = Math.max(1, version.finalBossConfig?.questionsPerModel ?? bossQPerModel);
     const existing = version.finalBossModels.find((m) => m.modelSlot === slot)?.questions ?? [];
-    setQuestionsDraft(
-      existing.length === targetCount
-        ? existing.map((q) => ({
-            questionType: q.questionType,
-            questionText: q.questionText,
-            options: q.options.map((o) => ({ optionText: o.optionText, correct: o.correct })),
-          }))
-        : Array.from({ length: targetCount }, (_, i) => makeEmptyQuestion(i + 1))
-    );
+    const preserved: QuestionDraftInput[] = existing.slice(0, targetCount).map((q) => ({
+      questionType: q.questionType,
+      questionText: q.questionText,
+      options: q.options.map((o) => ({ optionText: o.optionText, correct: o.correct })),
+    }));
+    while (preserved.length < targetCount) {
+      preserved.push(makeEmptyQuestion(preserved.length + 1));
+    }
+    if (existing.length > targetCount) {
+      showToast(
+        `Model #${slot} had ${existing.length} questions; kept the first ${targetCount} to match your updated config.`,
+        'info'
+      );
+    } else if (existing.length > 0 && existing.length < targetCount) {
+      showToast(
+        `Preserved your ${existing.length} existing question(s) and added ${targetCount - existing.length} new slot(s).`,
+        'info'
+      );
+    }
+    setQuestionsDraft(preserved);
     setAssessmentModal({ kind: 'boss', slot });
   };
 
@@ -263,11 +413,27 @@ export function CourseBuilderPage() {
           </p>
         </div>
 
-        {editable && (
-          <Button variant="gold" loading={submitVersionMutation.isPending} onClick={() => submitVersionMutation.mutate()}>
-            <Send className="h-4 w-4" /> Submit v{version.versionNumber} for Admin Approval
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {canDeleteDraftVersion && (
+            <Button
+              variant="danger"
+              size="sm"
+              loading={deleteDraftVersionMutation.isPending}
+              onClick={() => {
+                if (window.confirm(`Permanently delete draft update version v${version.versionNumber}? Your published version will remain untouched.`)) {
+                  deleteDraftVersionMutation.mutate();
+                }
+              }}
+            >
+              <Trash2 className="h-4 w-4" /> Delete Draft v{version.versionNumber}
+            </Button>
+          )}
+          {editable && (
+            <Button variant="gold" loading={submitVersionMutation.isPending} onClick={() => submitVersionMutation.mutate()}>
+              <Send className="h-4 w-4" /> Submit v{version.versionNumber} for Admin Approval
+            </Button>
+          )}
+        </div>
       </div>
 
       {version.rejectionReason && (
@@ -297,21 +463,28 @@ export function CourseBuilderPage() {
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f) imageMutation.mutate(f);
+                  e.target.value = '';
                 }}
               />
             </label>
           )}
         </div>
-        <div className="space-y-2 md:col-span-8">
+        <div className="space-y-3 md:col-span-8">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <h2 className="text-base font-bold text-ink-primary">Course Details</h2>
+            {editable && (
+              <Button variant="secondary" size="sm" onClick={openMetadataModal}>
+                <Edit3 className="h-3.5 w-3.5" /> Edit Details
+              </Button>
+            )}
+          </div>
           <p className="text-sm text-ink-secondary">{version.description}</p>
           <p className="text-xs text-ink-muted">
             <strong>Target Audience:</strong> {version.targetAudience} • <strong>Difficulty:</strong> {version.difficultyLevel}/5
           </p>
-          {categories.length > 0 && (
-            <p className="text-xs text-ink-muted">
-              <strong>Category:</strong> {version.category.name}
-            </p>
-          )}
+          <p className="text-xs text-ink-muted">
+            <strong>Category:</strong> {version.category.name}
+          </p>
         </div>
       </Card>
 
@@ -323,19 +496,20 @@ export function CourseBuilderPage() {
             <p className="text-xs text-ink-muted">Each lesson requires a video, a 5-question Lesson Check, and a Lesson Exercise.</p>
           </div>
           {editable && (
-            <Button size="sm" onClick={() => setLessonModalOpen(true)}>
+            <Button size="sm" onClick={openAddLessonModal}>
               <Plus className="h-4 w-4" /> Add Lesson
             </Button>
           )}
         </div>
 
         <div className="space-y-3">
-          {version.lessons.map((lesson) => (
+          {version.lessons.map((lesson, idx) => (
             <div key={lesson.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-surface-border p-4">
               <div>
                 <p className="font-bold text-ink-primary">
                   {lesson.displayOrder}. {lesson.title}
                 </p>
+                {lesson.description && <p className="mt-0.5 text-xs text-ink-muted">{lesson.description}</p>}
                 <div className="mt-1.5 flex flex-wrap gap-2 text-xs">
                   <Badge tone="neutral">
                     <Video className="h-3 w-3" /> {lesson.videoSourceType === 'UPLOADED_FILE' ? 'Uploaded Video' : lesson.externalVideoProvider}
@@ -349,14 +523,53 @@ export function CourseBuilderPage() {
                 </div>
               </div>
               {editable && (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {version.lessons.length > 1 && (
+                    <div className="inline-flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={idx === 0 || reorderLessonsMutation.isPending}
+                        onClick={() => handleMoveLesson(idx, -1)}
+                        aria-label={`Move ${lesson.title} up`}
+                        title="Move up"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={idx === version.lessons.length - 1 || reorderLessonsMutation.isPending}
+                        onClick={() => handleMoveLesson(idx, 1)}
+                        aria-label={`Move ${lesson.title} down`}
+                        title="Move down"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  )}
+                  <Button variant="secondary" size="sm" onClick={() => openEditLessonModal(lesson)}>
+                    <Edit3 className="h-3.5 w-3.5" /> Edit Lesson
+                  </Button>
                   <Button variant="secondary" size="sm" onClick={() => openCheckEditor(lesson)}>
                     <CheckCircle2 className="h-3.5 w-3.5" /> Edit Check
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => openExerciseEditor(lesson)}>
                     <FileText className="h-3.5 w-3.5" /> Edit Exercise
                   </Button>
-                  <Button variant="danger" size="sm" onClick={() => deleteLessonMutation.mutate(lesson.id)}>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Delete lesson "${lesson.title}" along with its Lesson Check and Exercise? This cannot be undone.`
+                        )
+                      ) {
+                        deleteLessonMutation.mutate(lesson.id);
+                      }
+                    }}
+                  >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
@@ -383,7 +596,8 @@ export function CourseBuilderPage() {
                 className="rounded-xl border border-surface-border-strong px-3 py-1.5 text-xs"
               />
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-magic-gradient px-3 py-2 text-xs font-semibold text-white">
-                <Upload className="h-3.5 w-3.5" /> Upload Material
+                <Upload className="h-3.5 w-3.5" />
+                {addMaterialMutation.isPending ? 'Uploading...' : 'Upload Material'}
                 <input
                   type="file"
                   accept=".pdf,.docx,.pptx,.zip"
@@ -391,6 +605,7 @@ export function CourseBuilderPage() {
                   onChange={(e) => {
                     const f = e.target.files?.[0];
                     if (f) addMaterialMutation.mutate(f);
+                    e.target.value = '';
                   }}
                 />
               </label>
@@ -404,7 +619,15 @@ export function CourseBuilderPage() {
                 <strong>{m.title}</strong> <span className="text-xs text-ink-muted">({m.originalFilename})</span>
               </span>
               {editable && (
-                <Button variant="ghost" size="sm" onClick={() => deleteMaterialMutation.mutate(m.id)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    if (window.confirm(`Remove learning material "${m.title}"?`)) {
+                      deleteMaterialMutation.mutate(m.id);
+                    }
+                  }}
+                >
                   <Trash2 className="h-4 w-4 text-danger-600" />
                 </Button>
               )}
@@ -441,7 +664,7 @@ export function CourseBuilderPage() {
                 className="w-32 rounded-xl border border-surface-border-strong bg-white px-3 py-2 text-sm"
               />
             </FormField>
-            <Button size="sm" loading={bossConfigMutation.isPending} onClick={() => bossConfigMutation.mutate()}>
+            <Button size="sm" loading={bossConfigMutation.isPending} onClick={handleSaveBossConfig}>
               Save Config
             </Button>
           </div>
@@ -450,10 +673,19 @@ export function CourseBuilderPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {[1, 2, 3].map((slot) => {
             const m = version.finalBossModels.find((x) => x.modelSlot === slot);
+            const configured = m?.questions.length ?? 0;
+            const expected = version.finalBossConfig?.questionsPerModel ?? bossQPerModel;
             return (
               <div key={slot} className="rounded-xl border border-surface-border p-4">
                 <p className="font-bold text-ink-primary">Final Boss Model #{slot}</p>
-                <p className="mt-1 text-xs text-ink-muted">{m?.questions.length ?? 0} questions configured</p>
+                <p className="mt-1 text-xs text-ink-muted">
+                  {configured} / {expected} questions configured
+                </p>
+                {configured > 0 && configured !== expected && (
+                  <p className="mt-1 text-[11px] font-semibold text-warning-600">
+                    Open &amp; re-save to sync with {expected} questions/model
+                  </p>
+                )}
                 {editable && (
                   <Button variant="secondary" size="sm" className="mt-3 w-full" onClick={() => openBossModelEditor(slot)}>
                     Edit Model #{slot}
@@ -465,12 +697,63 @@ export function CourseBuilderPage() {
         </div>
       </Card>
 
-      {/* Add Lesson Modal */}
-      <Modal open={lessonModalOpen} onClose={() => setLessonModalOpen(false)} title="Add Lesson">
+      {/* Edit Metadata Modal (M7.4) */}
+      <Modal open={metadataModalOpen} onClose={() => setMetadataModalOpen(false)} title="Edit Course Details">
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            addLessonMutation.mutate();
+            updateMetadataMutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          <FormField label="Course Title">
+            <input required maxLength={200} value={metaName} onChange={(e) => setMetaName(e.target.value)} className={inputClassName} />
+          </FormField>
+          <FormField label="Category">
+            <select required value={metaCategoryId} onChange={(e) => setMetaCategoryId(e.target.value)} className={inputClassName}>
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+          <FormField label="Difficulty Level (1–5)">
+            <select value={metaDifficulty} onChange={(e) => setMetaDifficulty(Number(e.target.value))} className={inputClassName}>
+              {[1, 2, 3, 4, 5].map((lv) => (
+                <option key={lv} value={lv}>
+                  Level {lv}
+                </option>
+              ))}
+            </select>
+          </FormField>
+          <FormField label="Target Audience">
+            <input required maxLength={500} value={metaAudience} onChange={(e) => setMetaAudience(e.target.value)} className={inputClassName} />
+          </FormField>
+          <FormField label="Course Description">
+            <textarea required rows={4} value={metaDesc} onChange={(e) => setMetaDesc(e.target.value)} className={inputClassName} />
+          </FormField>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setMetadataModalOpen(false)}>Cancel</Button>
+            <Button type="submit" loading={updateMetadataMutation.isPending}>Save Details</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Add / Edit Lesson Modal (M7.1, M7.4) */}
+      <Modal
+        open={lessonModalOpen}
+        onClose={() => setLessonModalOpen(false)}
+        title={editingLesson ? `Edit Lesson: ${editingLesson.title}` : 'Add Lesson'}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (videoType === 'UPLOADED_FILE' && !uploadedVideoPublicId) {
+              showToast('Please upload a video file first before saving the lesson.', 'error');
+              return;
+            }
+            saveLessonMutation.mutate();
           }}
           className="space-y-4"
         >
@@ -505,14 +788,28 @@ export function CourseBuilderPage() {
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f) videoUploadMutation.mutate(f);
+                  e.target.value = '';
                 }}
               />
-              {uploadedVideoPublicId && <span className="text-xs font-semibold text-success-600">Video uploaded!</span>}
+              {videoUploadMutation.isPending && (
+                <span className="block text-xs font-semibold text-violet-600">Uploading video... please wait.</span>
+              )}
+              {uploadedVideoPublicId ? (
+                <span className="block text-xs font-semibold text-success-600">Video file ready!</span>
+              ) : (
+                <span className="block text-xs text-warning-600">Select and upload an MP4 or WebM video before saving.</span>
+              )}
             </FormField>
           )}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setLessonModalOpen(false)}>Cancel</Button>
-            <Button type="submit" loading={addLessonMutation.isPending}>Add Lesson</Button>
+            <Button
+              type="submit"
+              loading={saveLessonMutation.isPending}
+              disabled={videoType === 'UPLOADED_FILE' && (!uploadedVideoPublicId || videoUploadMutation.isPending)}
+            >
+              {editingLesson ? 'Save Lesson' : 'Add Lesson'}
+            </Button>
           </div>
         </form>
       </Modal>

@@ -4,23 +4,32 @@ import { BookOpen, Check, Eye, GraduationCap, Search, ShieldCheck, UserX, Users,
 import { adminApi } from '../../api/endpoints';
 import { extractErrorMessage } from '../../api/client';
 import { useToast } from '../../components/ui/ToastContext';
-import { Badge, Button, Card, EmptyState, Modal, Pagination, Spinner, inputClassName } from '../../components/ui/Primitives';
+import { Badge, Button, Card, EmptyState, Modal, Pagination, QueryErrorState, Spinner, inputClassName } from '../../components/ui/Primitives';
 
 export function AdminDashboardPage() {
-  const { data: stats, isLoading } = useQuery({
+  const { data: stats, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin', 'stats'],
     queryFn: adminApi.getStats,
   });
   const { data: pendingApps } = useQuery({
-    queryKey: ['admin', 'instructorApps', { size: 5 }],
+    queryKey: ['admin', 'instructorApps', { page: 0, size: 5 }],
     queryFn: () => adminApi.listInstructorApps(0, 5),
   });
   const { data: pendingCourses } = useQuery({
-    queryKey: ['admin', 'courseSubmissions', { size: 5 }],
+    queryKey: ['admin', 'courseSubmissions', { page: 0, size: 5 }],
     queryFn: () => adminApi.listCourseSubmissions(0, 5),
   });
 
   if (isLoading) return <Spinner />;
+  if (isError) {
+    return (
+      <QueryErrorState
+        title="Unable to load admin stats"
+        message={extractErrorMessage(error)}
+        onRetry={() => refetch()}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -74,10 +83,11 @@ export function AdminDashboardPage() {
 export function AdminInstructorApprovalsPage() {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(0);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['admin', 'instructorApps', { size: 50 }],
-    queryFn: () => adminApi.listInstructorApps(0, 50),
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['admin', 'instructorApps', { page, size: 20 }],
+    queryFn: () => adminApi.listInstructorApps(page, 20),
   });
 
   const invalidate = () => {
@@ -112,6 +122,12 @@ export function AdminInstructorApprovalsPage() {
 
       {isLoading ? (
         <Spinner />
+      ) : isError ? (
+        <QueryErrorState
+          title="Unable to load instructor applications"
+          message={extractErrorMessage(error)}
+          onRetry={() => refetch()}
+        />
       ) : !data || data.content.length === 0 ? (
         <EmptyState
           icon={<GraduationCap className="h-7 w-7" />}
@@ -147,6 +163,7 @@ export function AdminInstructorApprovalsPage() {
               </div>
             </Card>
           ))}
+          <Pagination page={data.page} totalPages={data.totalPages} onPageChange={setPage} />
         </div>
       )}
     </div>
@@ -156,11 +173,12 @@ export function AdminInstructorApprovalsPage() {
 export function AdminCourseApprovalsPage() {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(0);
   const [inspectVersionId, setInspectVersionId] = useState<number | null>(null);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['admin', 'courseSubmissions', { size: 50 }],
-    queryFn: () => adminApi.listCourseSubmissions(0, 50),
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['admin', 'courseSubmissions', { page, size: 20 }],
+    queryFn: () => adminApi.listCourseSubmissions(page, 20),
   });
 
   const { data: inspected, isLoading: loadingInspect } = useQuery({
@@ -204,6 +222,12 @@ export function AdminCourseApprovalsPage() {
 
       {isLoading ? (
         <Spinner />
+      ) : isError ? (
+        <QueryErrorState
+          title="Unable to load course submissions"
+          message={extractErrorMessage(error)}
+          onRetry={() => refetch()}
+        />
       ) : !data || data.content.length === 0 ? (
         <EmptyState
           icon={<ShieldCheck className="h-7 w-7" />}
@@ -235,6 +259,7 @@ export function AdminCourseApprovalsPage() {
               </div>
             </Card>
           ))}
+          <Pagination page={data.page} totalPages={data.totalPages} onPageChange={setPage} />
         </div>
       )}
 
@@ -296,7 +321,7 @@ export function AdminUsersPage() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(0);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin', 'users', { q, role, status, page }],
     queryFn: () =>
       adminApi.listUsers({
@@ -367,6 +392,12 @@ export function AdminUsersPage() {
 
       {isLoading ? (
         <Spinner />
+      ) : isError ? (
+        <QueryErrorState
+          title="Unable to load users"
+          message={extractErrorMessage(error)}
+          onRetry={() => refetch()}
+        />
       ) : (
         <Card surface="pro" className="overflow-x-auto">
           <table className="w-full text-left text-sm">

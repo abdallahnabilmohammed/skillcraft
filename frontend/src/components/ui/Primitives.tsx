@@ -1,5 +1,5 @@
 import React from 'react';
-import { Loader2, X } from 'lucide-react';
+import { AlertTriangle, Loader2, RefreshCw, X } from 'lucide-react';
 
 type ButtonVariant = 'primary' | 'gold' | 'secondary' | 'ghost' | 'danger' | 'dark-glass';
 type ButtonSize = 'sm' | 'md' | 'lg';
@@ -198,6 +198,39 @@ export function FormField({
 
 export const inputClassName =
   'w-full rounded-xl border border-surface-border-strong bg-white px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-ink-muted/70 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20 transition-colors';
+
+export function QueryErrorState({
+  title = 'Unable to load data',
+  message,
+  onRetry,
+  action,
+}: {
+  title?: string;
+  message: string;
+  onRetry?: () => void;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-col items-center justify-center rounded-2xl border border-danger-500/35 bg-danger-100/50 px-6 py-12 text-center"
+    >
+      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-danger-100 text-danger-600">
+        <AlertTriangle className="h-6 w-6" />
+      </div>
+      <h3 className="text-base font-bold text-ink-primary">{title}</h3>
+      <p className="mt-1 max-w-md text-sm text-danger-600">{message}</p>
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+        {onRetry && (
+          <Button variant="secondary" size="sm" onClick={onRetry}>
+            <RefreshCw className="h-4 w-4" /> Try Again
+          </Button>
+        )}
+        {action}
+      </div>
+    </div>
+  );
+}
 
 export function Pagination({
   page,

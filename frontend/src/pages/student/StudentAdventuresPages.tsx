@@ -5,7 +5,7 @@ import { Compass, Heart, Play, Sparkles, Star, Trophy, XCircle } from 'lucide-re
 import { discoveryApi, studentApi } from '../../api/endpoints';
 import { extractErrorMessage } from '../../api/client';
 import { useToast } from '../../components/ui/ToastContext';
-import { Badge, Button, Card, EmptyState, Modal, Spinner } from '../../components/ui/Primitives';
+import { Badge, Button, Card, EmptyState, Modal, Pagination, QueryErrorState, Spinner } from '../../components/ui/Primitives';
 import {
   CourseCard,
   CourseProgressBar,
@@ -16,18 +16,32 @@ import type { CourseCatalogItem, StudentEnrollment } from '../../types/api';
 
 export function MyAdventuresPage() {
   const [tab, setTab] = useState<'active' | 'requests'>('active');
+  const [activePage, setActivePage] = useState(0);
+  const [requestsPage, setRequestsPage] = useState(0);
   const navigate = useNavigate();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
 
-  const { data: active, isLoading: loadingActive } = useQuery({
-    queryKey: ['student', 'adventures', { size: 50 }],
-    queryFn: () => studentApi.listMyAdventures(0, 50),
+  const {
+    data: active,
+    isLoading: loadingActive,
+    isError: activeError,
+    error: activeErrObj,
+    refetch: refetchActive,
+  } = useQuery({
+    queryKey: ['student', 'adventures', { page: activePage, size: 20 }],
+    queryFn: () => studentApi.listMyAdventures(activePage, 20),
   });
 
-  const { data: requests, isLoading: loadingRequests } = useQuery({
-    queryKey: ['student', 'requests'],
-    queryFn: () => studentApi.listMyRequests(0, 50),
+  const {
+    data: requests,
+    isLoading: loadingRequests,
+    isError: requestsError,
+    error: requestsErrObj,
+    refetch: refetchRequests,
+  } = useQuery({
+    queryKey: ['student', 'requests', { page: requestsPage, size: 20 }],
+    queryFn: () => studentApi.listMyRequests(requestsPage, 20),
   });
 
   const invalidate = () => {
@@ -98,6 +112,12 @@ export function MyAdventuresPage() {
       {tab === 'active' ? (
         loadingActive ? (
           <Spinner />
+        ) : activeError ? (
+          <QueryErrorState
+            title="Unable to load active adventures"
+            message={extractErrorMessage(activeErrObj)}
+            onRetry={() => refetchActive()}
+          />
         ) : !active || active.content.length === 0 ? (
           <EmptyState
             icon={<Compass className="h-7 w-7" />}
@@ -110,8 +130,9 @@ export function MyAdventuresPage() {
             }
           />
         ) : (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            {active.content.map((item) => (
+          <>
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              {active.content.map((item) => (
               <Card key={item.enrollmentId} className="flex flex-col p-5">
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <Badge tone={item.status === 'IN_PROGRESS' ? 'electric' : 'violet'}>
@@ -169,10 +190,18 @@ export function MyAdventuresPage() {
                 </div>
               </Card>
             ))}
-          </div>
+            </div>
+            <Pagination page={active.page} totalPages={active.totalPages} onPageChange={setActivePage} />
+          </>
         )
       ) : loadingRequests ? (
         <Spinner />
+      ) : requestsError ? (
+        <QueryErrorState
+          title="Unable to load enrollment requests"
+          message={extractErrorMessage(requestsErrObj)}
+          onRetry={() => refetchRequests()}
+        />
       ) : !requests || requests.content.length === 0 ? (
         <EmptyState
           icon={<XCircle className="h-7 w-7" />}
@@ -180,40 +209,43 @@ export function MyAdventuresPage() {
           description="Pending, declined, cancelled, and unenrolled requests appear here."
         />
       ) : (
-        <div className="space-y-3">
-          {requests.content.map((req) => (
-            <Card key={req.enrollmentId} className="flex flex-wrap items-center justify-between gap-4 p-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Badge
-                    tone={
-                      req.status === 'PENDING'
-                        ? 'warning'
-                        : req.status === 'REJECTED'
-                        ? 'danger'
-                        : 'neutral'
-                    }
-                  >
-                    {req.status}
-                  </Badge>
-                  <Link to={`/courses/${req.courseId}`} className="font-bold text-ink-primary hover:text-violet-600">
-                    {req.courseName}
-                  </Link>
+        <>
+          <div className="space-y-3">
+            {requests.content.map((req) => (
+              <Card key={req.enrollmentId} className="flex flex-wrap items-center justify-between gap-4 p-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      tone={
+                        req.status === 'PENDING'
+                          ? 'warning'
+                          : req.status === 'REJECTED'
+                          ? 'danger'
+                          : 'neutral'
+                      }
+                    >
+                      {req.status}
+                    </Badge>
+                    <Link to={`/courses/${req.courseId}`} className="font-bold text-ink-primary hover:text-violet-600">
+                      {req.courseName}
+                    </Link>
+                  </div>
+                  <p className="mt-1 text-xs text-ink-muted">Instructor: {req.instructorName}</p>
                 </div>
-                <p className="mt-1 text-xs text-ink-muted">Instructor: {req.instructorName}</p>
-              </div>
-              {req.status === 'PENDING' ? (
-                <Button variant="secondary" size="sm" onClick={() => cancelMutation.mutate(req.courseId)}>
-                  Cancel Request
-                </Button>
-              ) : (
-                <Link to={`/courses/${req.courseId}`}>
-                  <Button variant="secondary" size="sm">View Course</Button>
-                </Link>
-              )}
-            </Card>
-          ))}
-        </div>
+                {req.status === 'PENDING' ? (
+                  <Button variant="secondary" size="sm" onClick={() => cancelMutation.mutate(req.courseId)}>
+                    Cancel Request
+                  </Button>
+                ) : (
+                  <Link to={`/courses/${req.courseId}`}>
+                    <Button variant="secondary" size="sm">View Course</Button>
+                  </Link>
+                )}
+              </Card>
+            ))}
+          </div>
+          <Pagination page={requests.page} totalPages={requests.totalPages} onPageChange={setRequestsPage} />
+        </>
       )}
     </div>
   );
@@ -222,12 +254,13 @@ export function MyAdventuresPage() {
 export function CompletedAdventuresPage() {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(0);
   const [ratingTarget, setRatingTarget] = useState<StudentEnrollment | null>(null);
   const [ratingValue, setRatingValue] = useState(10);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['student', 'completed', { size: 50 }],
-    queryFn: () => studentApi.listCompletedAdventures(0, 50),
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['student', 'completed', { page, size: 20 }],
+    queryFn: () => studentApi.listCompletedAdventures(page, 20),
   });
 
   const rateMutation = useMutation({
@@ -253,6 +286,12 @@ export function CompletedAdventuresPage() {
 
       {isLoading ? (
         <Spinner />
+      ) : isError ? (
+        <QueryErrorState
+          title="Unable to load completed adventures"
+          message={extractErrorMessage(error)}
+          onRetry={() => refetch()}
+        />
       ) : !data || data.content.length === 0 ? (
         <EmptyState
           icon={<Trophy className="h-7 w-7" />}
@@ -260,41 +299,44 @@ export function CompletedAdventuresPage() {
           description="Pass a course's Final Boss exam to earn +40 bonus XP and level up your profile!"
         />
       ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          {data.content.map((item) => (
-            <Card key={item.enrollmentId} className="border-gold-400/45 p-5">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <Badge tone="gold">
-                  <Trophy className="h-3.5 w-3.5" /> Completed
-                </Badge>
-                <XpBadge xp={item.completedCourseXp ?? item.currentCourseXp} size="sm" />
-              </div>
-              <h2 className="text-lg font-bold text-ink-primary">{item.courseName}</h2>
-              <p className="mt-1 text-xs text-ink-muted">
-                Instructor: {item.instructorName} • Completed{' '}
-                {item.completedAt ? new Date(item.completedAt).toLocaleDateString() : ''}
-              </p>
+        <>
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            {data.content.map((item) => (
+              <Card key={item.enrollmentId} className="border-gold-400/45 p-5">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <Badge tone="gold">
+                    <Trophy className="h-3.5 w-3.5" /> Completed
+                  </Badge>
+                  <XpBadge xp={item.completedCourseXp ?? item.currentCourseXp} size="sm" />
+                </div>
+                <h2 className="text-lg font-bold text-ink-primary">{item.courseName}</h2>
+                <p className="mt-1 text-xs text-ink-muted">
+                  Instructor: {item.instructorName} • Completed{' '}
+                  {item.completedAt ? new Date(item.completedAt).toLocaleDateString() : ''}
+                </p>
 
-              <div className="mt-5 flex flex-wrap gap-2">
-                <Link to={`/learn/${item.courseId}`} className="flex-1">
-                  <Button variant="secondary" size="sm" className="w-full">
-                    Review Classroom
+                <div className="mt-5 flex flex-wrap gap-2">
+                  <Link to={`/learn/${item.courseId}`} className="flex-1">
+                    <Button variant="secondary" size="sm" className="w-full">
+                      Review Classroom
+                    </Button>
+                  </Link>
+                  <Button
+                    variant="gold"
+                    size="sm"
+                    onClick={() => {
+                      setRatingValue(10);
+                      setRatingTarget(item);
+                    }}
+                  >
+                    <Star className="h-4 w-4" /> Rate (1–10)
                   </Button>
-                </Link>
-                <Button
-                  variant="gold"
-                  size="sm"
-                  onClick={() => {
-                    setRatingValue(10);
-                    setRatingTarget(item);
-                  }}
-                >
-                  <Star className="h-4 w-4" /> Rate (1–10)
-                </Button>
-              </div>
-            </Card>
-          ))}
-        </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+          <Pagination page={data.page} totalPages={data.totalPages} onPageChange={setPage} />
+        </>
       )}
 
       <Modal
@@ -328,10 +370,11 @@ export function CompletedAdventuresPage() {
 export function FavoritesPage() {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(0);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['favorites'],
-    queryFn: () => discoveryApi.listFavorites(0, 50),
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['favorites', { page, size: 18 }],
+    queryFn: () => discoveryApi.listFavorites(page, 18),
   });
 
   const removeMutation = useMutation({
@@ -353,6 +396,12 @@ export function FavoritesPage() {
 
       {isLoading ? (
         <Spinner />
+      ) : isError ? (
+        <QueryErrorState
+          title="Unable to load favorites"
+          message={extractErrorMessage(error)}
+          onRetry={() => refetch()}
+        />
       ) : !data || data.content.length === 0 ? (
         <EmptyState
           icon={<Heart className="h-7 w-7" />}
@@ -365,16 +414,19 @@ export function FavoritesPage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {data.content.map((course) => (
-            <CourseCard
-              key={course.courseId}
-              course={course}
-              showFavoriteButton
-              onToggleFavorite={(c) => removeMutation.mutate(c)}
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {data.content.map((course) => (
+              <CourseCard
+                key={course.courseId}
+                course={course}
+                showFavoriteButton
+                onToggleFavorite={(c) => removeMutation.mutate(c)}
+              />
+            ))}
+          </div>
+          <Pagination page={data.page} totalPages={data.totalPages} onPageChange={setPage} />
+        </>
       )}
     </div>
   );
