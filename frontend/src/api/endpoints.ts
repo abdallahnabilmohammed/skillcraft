@@ -47,20 +47,24 @@ export const authApi = {
     api.post<MessageResponse>('/auth/verify-email/resend', { email }).then((r) => r.data),
   forgotPassword: (email: string) =>
     api.post<MessageResponse>('/auth/password/forgot', { email }).then((r) => r.data),
-  resetPassword: (payload: { token: string; newPassword: string; confirmNewPassword: string }) =>
+  resetPassword: (payload: { token: string; newPassword: string; newPasswordConfirmation: string }) =>
     api.post<MessageResponse>('/auth/password/reset', payload).then((r) => r.data),
   getMe: () => api.get<MeResponse>('/me').then((r) => r.data),
   updateProfile: (payload: { displayName: string; bio?: string | null }) =>
-    api.put<MeResponse>('/me/profile', payload).then((r) => r.data),
+    api.patch<MeResponse>('/me/profile', payload).then((r) => r.data),
   uploadAvatar: (file: File) => {
     const fd = new FormData();
     fd.append('file', file);
-    return api.post<MeResponse>('/me/avatar', fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data);
+    return api.post<MeResponse>('/me/profile/avatar', fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data);
   },
-  changePassword: (payload: { currentPassword: string; newPassword: string; confirmNewPassword: string }) =>
-    api.post<MessageResponse>('/me/password', payload).then((r) => r.data),
-  requestEmailChange: (newEmail: string, currentPassword: string) =>
-    api.post<MessageResponse>('/me/email-change', { newEmail, currentPassword }).then((r) => r.data),
+  changePassword: (payload: { currentPassword: string; newPassword: string; newPasswordConfirmation: string }) =>
+    api.put<MessageResponse>('/me/password', payload).then((r) => r.data),
+  requestEmailChange: (newEmail: string) =>
+    api.post<MessageResponse>('/me/email-change', { newEmail }).then((r) => r.data),
+  cancelEmailChange: () =>
+    api.delete<MessageResponse>('/me/email-change').then((r) => r.data),
+  verifyEmailChange: (token: string) =>
+    api.post<MessageResponse>('/me/email-change/verify', { token }).then((r) => r.data),
   reapplyInstructor: () => api.post<MeResponse>('/me/instructor-application/reapply').then((r) => r.data),
 };
 

@@ -11,6 +11,7 @@ import com.skillcraft.media.MediaCategory;
 import com.skillcraft.media.MediaFile;
 import com.skillcraft.media.MediaService;
 import com.skillcraft.notification.AuthEmailEvent;
+import com.skillcraft.security.PasswordPolicy;
 import com.skillcraft.user.dto.ChangePasswordRequest;
 import com.skillcraft.user.dto.MeResponse;
 import com.skillcraft.user.dto.UpdateProfileRequest;
@@ -33,6 +34,7 @@ public class UserProfileService {
     private final MediaService mediaService;
     private final SessionService sessionService;
     private final PasswordEncoder passwordEncoder;
+    private final PasswordChangeRateLimiter passwordChangeRateLimiter;
     private final ApplicationEventPublisher eventPublisher;
 
     public UserProfileService(
@@ -44,6 +46,7 @@ public class UserProfileService {
             MediaService mediaService,
             SessionService sessionService,
             PasswordEncoder passwordEncoder,
+            PasswordChangeRateLimiter passwordChangeRateLimiter,
             ApplicationEventPublisher eventPublisher
     ) {
         this.userRepository = userRepository;
@@ -54,6 +57,7 @@ public class UserProfileService {
         this.mediaService = mediaService;
         this.sessionService = sessionService;
         this.passwordEncoder = passwordEncoder;
+        this.passwordChangeRateLimiter = passwordChangeRateLimiter;
         this.eventPublisher = eventPublisher;
     }
 
@@ -183,28 +187,41 @@ public class UserProfileService {
 
     @Transactional
     public void changePassword(Long userId, ChangePasswordRequest request) {
-        Instant now = Instant.now();
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> DomainExceptions.notFound("USER_NOT_FOUND", "User not found."));
+        passwordChangeRateLimiter.acquireAttemptPermit(userId);
+        boolean settled = false;
+        try {
+            Instant now = Instant.now();
+            User user = userRepository.findById(userId)
+                    .orElseThrow(() -> DomainExceptions.notFound("USER_NOT_FOUND", "User not found."));
 
-        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
-            throw DomainExceptions.badRequest("INVALID_CURRENT_PASSWORD", "Current password is incorrect.");
+            if (!PasswordPolicy.matchesSafely(passwordEncoder, request.currentPassword(), user.getPasswordHash())) {
+                passwordChangeRateLimiter.recordFailure(userId);
+                settled = true;
+                throw DomainExceptions.badRequest("INVALID_CURRENT_PASSWORD", "Current password is incorrect.");
+            }
+
+            passwordChangeRateLimiter.recordSuccess(userId);
+            settled = true;
+
+            AuthService.validatePasswordConfirmation(request.newPassword(), request.newPasswordConfirmation());
+
+            user.changePasswordAndBumpTokenVersion(passwordEncoder.encode(request.newPassword()), now);
+            userRepository.save(user);
+            sessionService.revokeAllUserSessions(userId, SessionRevocationReason.PASSWORD_CHANGED, now);
+
+            eventPublisher.publishEvent(new AuthEmailEvent(
+                    user.getEmail(),
+                    "SkillCraft — Password Changed",
+                    "Hello " + user.getDisplayName() + ",\n\n"
+                            + "Your SkillCraft password has been changed successfully. "
+                            + "For your security, all active sessions have been signed out. "
+                            + "Please log in again with your new password."
+            ));
+        } finally {
+            if (!settled) {
+                passwordChangeRateLimiter.releaseAbortedPermit(userId);
+            }
         }
-
-        AuthService.validatePasswordConfirmation(request.newPassword(), request.newPasswordConfirmation());
-
-        user.changePasswordAndBumpTokenVersion(passwordEncoder.encode(request.newPassword()), now);
-        userRepository.save(user);
-        sessionService.revokeAllUserSessions(userId, SessionRevocationReason.PASSWORD_CHANGED, now);
-
-        eventPublisher.publishEvent(new AuthEmailEvent(
-                user.getEmail(),
-                "SkillCraft — Password Changed",
-                "Hello " + user.getDisplayName() + ",\n\n"
-                        + "Your SkillCraft password has been changed successfully. "
-                        + "For your security, all active sessions have been signed out. "
-                        + "Please log in again with your new password."
-        ));
     }
 
     @Transactional

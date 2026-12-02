@@ -67,7 +67,15 @@ public class VerificationToken {
         this.tokenHash = tokenHash;
         this.createdAt = createdAt;
         this.expiresAt = expiresAt;
-        this.requestedIp = (requestedIp == null || requestedIp.isBlank()) ? null : requestedIp.trim();
+        this.requestedIp = truncateIp(requestedIp);
+    }
+
+    private static String truncateIp(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.length() <= 45 ? trimmed : trimmed.substring(0, 45);
     }
 
     public boolean isUsableAt(Instant now) {

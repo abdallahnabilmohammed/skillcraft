@@ -1,5 +1,6 @@
 package com.skillcraft.admin;
 
+import com.skillcraft.security.PasswordPolicy;
 import com.skillcraft.user.User;
 import com.skillcraft.user.UserRepository;
 import com.skillcraft.user.UserRole;
@@ -51,8 +52,11 @@ public class InitialAdminSeeder implements ApplicationRunner {
         if (adminEmail == null || adminEmail.isBlank()) {
             throw new IllegalStateException("Initial administrator seeding requires SKILLCRAFT_ADMIN_EMAIL to be configured.");
         }
-        if (adminPassword == null || adminPassword.length() < 8) {
+        if (adminPassword == null || adminPassword.length() < PasswordPolicy.MIN_PASSWORD_LENGTH) {
             throw new IllegalStateException("Initial administrator seeding requires SKILLCRAFT_ADMIN_PASSWORD with at least 8 characters.");
+        }
+        if (!PasswordPolicy.isWithinUtf8ByteLimit(adminPassword)) {
+            throw new IllegalStateException("Initial administrator seeding requires SKILLCRAFT_ADMIN_PASSWORD not exceeding 72 UTF-8 bytes.");
         }
 
         String normalizedEmail = User.normalizeEmail(adminEmail);

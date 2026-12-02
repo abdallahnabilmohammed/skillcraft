@@ -79,7 +79,7 @@ export function InstructorDashboardPage() {
     queryFn: () => instructorApi.listMyCourses(0, 50),
   });
   const { data: pendingReqs } = useQuery({
-    queryKey: ['instructor', 'pendingRequests'],
+    queryKey: ['instructor', 'pendingRequests', { size: 10 }],
     queryFn: () => instructorApi.listPendingEnrollments(undefined, 0, 10),
   });
 
@@ -402,7 +402,7 @@ export function InstructorEnrollmentRequestsPage() {
   const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
-    queryKey: ['instructor', 'pendingRequests'],
+    queryKey: ['instructor', 'pendingRequests', { size: 50 }],
     queryFn: () => instructorApi.listPendingEnrollments(undefined, 0, 50),
   });
 
@@ -467,8 +467,9 @@ export function InstructorEnrollmentRequestsPage() {
                   variant="danger"
                   size="sm"
                   onClick={() => {
-                    const notes = window.prompt('Optional note for declining this request:') ?? undefined;
-                    rejectMutation.mutate({ id: req.enrollmentId, notes });
+                    const notes = window.prompt('Optional note for declining this request:');
+                    if (notes === null) return;
+                    rejectMutation.mutate({ id: req.enrollmentId, notes: notes.trim() || undefined });
                   }}
                 >
                   <X className="h-4 w-4" /> Decline

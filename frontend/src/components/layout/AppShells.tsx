@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Bell,
@@ -182,12 +182,13 @@ interface NavItem {
 export function PortalLayout({ role }: { role: UserRole }) {
   const { user, loading, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const { data: unreadCount = 0 } = useQuery({
     queryKey: ['notifications', 'unreadCount'],
     queryFn: notificationApi.unreadCount,
-    enabled: !!user,
+    enabled: !!user && role !== 'ADMIN',
     refetchInterval: 30_000,
   });
 
@@ -195,6 +196,21 @@ export function PortalLayout({ role }: { role: UserRole }) {
   if (!user) return <Navigate to="/login" replace />;
   if (user.role !== role) {
     return <Navigate to={homeRouteForRole(user.role, user.instructorApprovalStatus)} replace />;
+  }
+  // H9: Enforce instructor approval gate on workspace routes while allowing status, notifications, and profile
+  if (role === 'INSTRUCTOR') {
+    const isApproved = user.instructorApprovalStatus === 'APPROVED';
+    const isStatusPage = location.pathname === '/instructor/status';
+    const isAllowedUnapproved =
+      isStatusPage ||
+      location.pathname === '/instructor/notifications' ||
+      location.pathname === '/instructor/profile';
+    if (!isApproved && !isAllowedUnapproved) {
+      return <Navigate to="/instructor/status" replace />;
+    }
+    if (isApproved && isStatusPage) {
+      return <Navigate to="/instructor" replace />;
+    }
   }
 
   const navItems: NavItem[] =

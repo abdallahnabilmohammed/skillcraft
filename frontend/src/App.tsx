@@ -1,4 +1,5 @@
 import { Suspense, lazy } from 'react';
+import axios from 'axios';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './auth/AuthContext';
@@ -14,6 +15,7 @@ import {
   LoginPage,
   RegisterPage,
   ResetPasswordPage,
+  VerifyEmailChangePage,
   VerifyEmailPage,
 } from './pages/auth/AuthPages';
 
@@ -81,7 +83,14 @@ const AdminUsersPage = lazy(() =>
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 1,
+      retry: (failureCount, error) => {
+        if (failureCount >= 1) return false;
+        if (axios.isAxiosError(error)) {
+          const status = error.response?.status;
+          if (status === 401 || status === 403 || status === 404) return false;
+        }
+        return true;
+      },
       staleTime: 15_000,
     },
   },
@@ -104,6 +113,7 @@ export function App() {
                   <Route path="/register" element={<RegisterPage role="STUDENT" />} />
                   <Route path="/register/instructor" element={<RegisterPage role="INSTRUCTOR" />} />
                   <Route path="/verify-email" element={<VerifyEmailPage />} />
+                  <Route path="/verify-email-change" element={<VerifyEmailChangePage />} />
                   <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                   <Route path="/reset-password" element={<ResetPasswordPage />} />
                 </Route>

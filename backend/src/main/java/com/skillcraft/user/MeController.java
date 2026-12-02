@@ -73,6 +73,7 @@ public class MeController {
     ) {
         userProfileService.changePassword(principal.userId(), request);
         cookieHelper.clearRefreshTokenCookie(httpResponse);
+        cookieHelper.clearMediaTokenCookie(httpResponse);
         return ResponseEntity.ok(new MessageResponse("Password changed successfully. All sessions have been signed out; please log in again."));
     }
 

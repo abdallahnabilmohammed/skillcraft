@@ -122,6 +122,10 @@ public class User {
     }
 
     public void recordFailedLogin(Instant now, int maxAttempts, long lockoutMinutes) {
+        if (this.lockedUntil != null && !this.lockedUntil.isAfter(now)) {
+            this.failedLoginAttempts = 0;
+            this.lockedUntil = null;
+        }
         int next = this.failedLoginAttempts + 1;
         if (next >= maxAttempts) {
             this.failedLoginAttempts = (byte) maxAttempts;

@@ -9,11 +9,11 @@ import { CourseProgressBar, LevelIndicator, XpBadge } from '../../components/gam
 export function StudentDashboardPage() {
   const { user } = useAuth();
   const { data: adventures, isLoading } = useQuery({
-    queryKey: ['student', 'adventures'],
+    queryKey: ['student', 'adventures', { size: 6 }],
     queryFn: () => studentApi.listMyAdventures(0, 6),
   });
   const { data: completed } = useQuery({
-    queryKey: ['student', 'completed'],
+    queryKey: ['student', 'completed', { size: 3 }],
     queryFn: () => studentApi.listCompletedAdventures(0, 3),
   });
 

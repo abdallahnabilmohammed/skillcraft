@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -65,9 +65,16 @@ export function CourseBuilderPage() {
   const [questionsDraft, setQuestionsDraft] = useState<QuestionDraftInput[]>([]);
   const [exercisePassCount, setExercisePassCount] = useState(1);
 
-  // Final Boss config state
+  // Final Boss config state (synced from server config so inputs remain editable)
   const [bossQPerModel, setBossQPerModel] = useState(5);
   const [bossPassPct, setBossPassPct] = useState(70);
+
+  useEffect(() => {
+    if (version?.finalBossConfig) {
+      setBossQPerModel(version.finalBossConfig.questionsPerModel);
+      setBossPassPct(Number(version.finalBossConfig.passingPercentage));
+    }
+  }, [version?.finalBossConfig]);
 
   // Material upload state
   const [materialTitle, setMaterialTitle] = useState('');
@@ -419,7 +426,7 @@ export function CourseBuilderPage() {
               <input
                 type="number"
                 min={1}
-                value={version.finalBossConfig?.questionsPerModel ?? bossQPerModel}
+                value={bossQPerModel}
                 onChange={(e) => setBossQPerModel(Number(e.target.value))}
                 className="w-32 rounded-xl border border-surface-border-strong bg-white px-3 py-2 text-sm"
               />
@@ -429,7 +436,7 @@ export function CourseBuilderPage() {
                 type="number"
                 min={1}
                 max={100}
-                value={version.finalBossConfig ? Number(version.finalBossConfig.passingPercentage) : bossPassPct}
+                value={bossPassPct}
                 onChange={(e) => setBossPassPct(Number(e.target.value))}
                 className="w-32 rounded-xl border border-surface-border-strong bg-white px-3 py-2 text-sm"
               />

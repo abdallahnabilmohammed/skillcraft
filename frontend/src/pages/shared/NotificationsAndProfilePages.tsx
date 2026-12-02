@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, CheckCheck, KeyRound, Mail, Upload, User as UserIcon } from 'lucide-react';
 import { authApi, notificationApi } from '../../api/endpoints';
@@ -101,7 +102,8 @@ export function NotificationsPage() {
 }
 
 export function ProfileSettingsPage() {
-  const { user, refreshProfile } = useAuth();
+  const { user, refreshProfile, clearLocalSession } = useAuth();
+  const navigate = useNavigate();
   const { showToast } = useToast();
 
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
@@ -110,7 +112,10 @@ export function ProfileSettingsPage() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [newEmail, setNewEmail] = useState('');
-  const [emailPassword, setEmailPassword] = useState('');
+
+  const avatarSrc = user?.avatarPublicId
+    ? `/api/v1/media/files/${user.avatarPublicId}`
+    : user?.avatarUrl ?? null;
 
   const profileMutation = useMutation({
     mutationFn: () =>
@@ -135,22 +140,39 @@ export function ProfileSettingsPage() {
   });
 
   const passwordMutation = useMutation({
-    mutationFn: () => authApi.changePassword({ currentPassword, newPassword, confirmNewPassword }),
+    mutationFn: () =>
+      authApi.changePassword({
+        currentPassword,
+        newPassword,
+        newPasswordConfirmation: confirmNewPassword,
+      }),
     onSuccess: () => {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmNewPassword('');
-      showToast('Password changed successfully! Other sessions have been signed out.', 'success');
+      // H9.4: Backend revokes ALL sessions (including current) and clears refresh cookie per FR-AUTH-11
+      clearLocalSession(true);
+      showToast('Password changed successfully! All sessions have been signed out; please sign in again.', 'success');
+      navigate('/login', { replace: true });
     },
     onError: (err) => showToast(extractErrorMessage(err), 'error'),
   });
 
   const emailMutation = useMutation({
-    mutationFn: () => authApi.requestEmailChange(newEmail, emailPassword),
+    mutationFn: () => authApi.requestEmailChange(newEmail),
     onSuccess: () => {
       setNewEmail('');
-      setEmailPassword('');
+      refreshProfile();
       showToast('Verification link sent to your new email address.', 'success');
+    },
+    onError: (err) => showToast(extractErrorMessage(err), 'error'),
+  });
+
+  const cancelEmailMutation = useMutation({
+    mutationFn: () => authApi.cancelEmailChange(),
+    onSuccess: () => {
+      refreshProfile();
+      showToast('Pending email change request cancelled.', 'info');
     },
     onError: (err) => showToast(extractErrorMessage(err), 'error'),
   });
@@ -158,6 +180,7 @@ export function ProfileSettingsPage() {
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) avatarMutation.mutate(file);
+    e.target.value = '';
   };
 
   return (
@@ -173,8 +196,8 @@ export function ProfileSettingsPage() {
       <Card className="p-6">
         <div className="mb-6 flex flex-wrap items-center gap-4">
           <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-violet-100 text-purple-800">
-            {user?.avatarUrl ? (
-              <img src={user.avatarUrl} alt={user.displayName} className="h-full w-full object-cover" />
+            {avatarSrc ? (
+              <img src={avatarSrc} alt={user?.displayName ?? 'Profile avatar'} className="h-full w-full object-cover" />
             ) : (
               <UserIcon className="h-8 w-8" />
             )}
@@ -221,6 +244,10 @@ export function ProfileSettingsPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (newPassword !== confirmNewPassword) {
+              showToast('New password and confirmation do not match.', 'error');
+              return;
+            }
             passwordMutation.mutate();
           }}
           className="space-y-4"
@@ -247,24 +274,35 @@ export function ProfileSettingsPage() {
         <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-ink-primary">
           <Mail className="h-4 w-4 text-violet-600" /> Change Email Address
         </h2>
+        {user?.pendingEmailChange && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-300/60 bg-violet-50 px-4 py-3 text-xs text-indigo-900">
+            <span>
+              Pending verification for: <strong>{user.pendingEmailChange}</strong>
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              loading={cancelEmailMutation.isPending}
+              onClick={() => cancelEmailMutation.mutate()}
+            >
+              Cancel Pending Change
+            </Button>
+          </div>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             emailMutation.mutate();
           }}
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+          className="space-y-4"
         >
           <FormField label="New Email Address">
             <input type="email" required value={newEmail} onChange={(e) => setNewEmail(e.target.value)} className={inputClassName} />
           </FormField>
-          <FormField label="Confirm Current Password">
-            <input type="password" required value={emailPassword} onChange={(e) => setEmailPassword(e.target.value)} className={inputClassName} />
-          </FormField>
-          <div className="sm:col-span-2">
-            <Button type="submit" variant="secondary" loading={emailMutation.isPending}>
-              Send Verification to New Email
-            </Button>
-          </div>
+          <Button type="submit" variant="secondary" loading={emailMutation.isPending}>
+            Send Verification to New Email
+          </Button>
         </form>
       </Card>
     </div>

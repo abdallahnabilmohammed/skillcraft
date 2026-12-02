@@ -57,6 +57,7 @@ export interface ProblemDetailError {
   errorCode?: string;
   title?: string;
   detail?: string;
+  errors?: Record<string, string>;
   fieldErrors?: Record<string, string>;
 }
 
@@ -79,7 +80,8 @@ export interface MeResponse {
   emailVerified: boolean;
   accountStatus: AccountStatus;
   avatarPublicId: string | null;
-  avatarUrl: string | null;
+  avatarUrl?: string | null;
+  pendingEmailChange: string | null;
   completedCoursesCount: number | null;
   profileLevel: number | null;
   cumulativeXp: number | null;

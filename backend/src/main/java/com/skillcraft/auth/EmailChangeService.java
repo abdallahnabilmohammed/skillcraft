@@ -1,6 +1,7 @@
 package com.skillcraft.auth;
 
 import com.skillcraft.exception.DomainExceptions;
+import com.skillcraft.exception.SkillCraftException;
 import com.skillcraft.notification.AuthEmailEvent;
 import com.skillcraft.security.TokenHashUtil;
 import com.skillcraft.user.AccountStatus;
@@ -114,8 +115,10 @@ public class EmailChangeService {
         String hash = TokenHashUtil.sha256Hex(rawToken.trim());
 
         Long[] conflictRequestId = new Long[1];
+        SkillCraftException deferredError;
         try {
-            requiresNewTx.executeWithoutResult(status -> {
+            // H4: Return deferred SkillCraftException so EXPIRED / CANCELLED transitions commit instead of rolling back
+            deferredError = requiresNewTx.execute(status -> {
                 EmailChangeRequest req = emailChangeRequestRepository.findWithUserByTokenHash(hash)
                         .orElseThrow(() -> DomainExceptions.badRequest("INVALID_EMAIL_CHANGE_TOKEN", "Email change verification link is invalid."));
 
@@ -127,7 +130,7 @@ public class EmailChangeService {
                     req.markExpired(now);
                     emailChangeRequestRepository.saveAndFlush(req);
                     conflictRequestId[0] = null;
-                    throw DomainExceptions.badRequest("EXPIRED_EMAIL_CHANGE_TOKEN", "Email change verification link has expired.");
+                    return DomainExceptions.badRequest("EXPIRED_EMAIL_CHANGE_TOKEN", "Email change verification link has expired.");
                 }
 
                 User user = req.getUser();
@@ -140,7 +143,7 @@ public class EmailChangeService {
                     req.markCancelled(now);
                     emailChangeRequestRepository.saveAndFlush(req);
                     conflictRequestId[0] = null;
-                    throw DomainExceptions.conflict(
+                    return DomainExceptions.conflict(
                             "EMAIL_ALREADY_REGISTERED",
                             "This email address is no longer available. Your previous email remains active."
                     );
@@ -152,6 +155,7 @@ public class EmailChangeService {
                 req.markVerified(now);
                 emailChangeRequestRepository.saveAndFlush(req);
                 conflictRequestId[0] = null;
+                return null;
             });
         } catch (DataIntegrityViolationException ex) {
             if (conflictRequestId[0] != null) {
@@ -168,6 +172,10 @@ public class EmailChangeService {
                     "EMAIL_ALREADY_REGISTERED",
                     "This email address was registered by another account. Your previous email remains active."
             );
+        }
+
+        if (deferredError != null) {
+            throw deferredError;
         }
     }
 }

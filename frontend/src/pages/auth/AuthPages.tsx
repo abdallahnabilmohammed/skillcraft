@@ -342,6 +342,7 @@ export function ForgotPasswordPage() {
 }
 
 export function ResetPasswordPage() {
+  const { user, clearLocalSession } = useAuth();
   const [params] = useSearchParams();
   const [token, setToken] = useState(params.get('token') ?? '');
   const [newPassword, setNewPassword] = useState('');
@@ -353,9 +354,20 @@ export function ResetPasswordPage() {
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (newPassword !== confirmNewPassword) {
+      setError('Password confirmation does not match.');
+      return;
+    }
     setLoading(true);
     try {
-      await authApi.resetPassword({ token: token.trim(), newPassword, confirmNewPassword });
+      await authApi.resetPassword({
+        token: token.trim(),
+        newPassword,
+        newPasswordConfirmation: confirmNewPassword,
+      });
+      if (user) {
+        clearLocalSession(true);
+      }
       setDone(true);
     } catch (err) {
       setError(extractErrorMessage(err));
@@ -392,6 +404,69 @@ export function ResetPasswordPage() {
           </FormField>
           <Button type="submit" className="w-full" loading={loading}>
             Update Password
+          </Button>
+        </form>
+      )}
+    </AuthShell>
+  );
+}
+
+export function VerifyEmailChangePage() {
+  const { user, refreshProfile } = useAuth();
+  const [params] = useSearchParams();
+  const [token, setToken] = useState(params.get('token') ?? '');
+  const [verified, setVerified] = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      await authApi.verifyEmailChange(token.trim());
+      if (user) {
+        await refreshProfile();
+      }
+      setVerified(true);
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell title="Confirm Email Change" subtitle="Verify your new email address using the single-use token.">
+      {verified ? (
+        <div className="space-y-4 text-center">
+          <CheckCircle2 className="mx-auto h-12 w-12 text-success-600" />
+          <p className="text-sm font-semibold text-ink-primary">Your email address has been updated and verified!</p>
+          <Link to={user ? '/' : '/login'} className="block">
+            <Button variant="gold" className="w-full">
+              {user ? 'Return to SkillCraft' : 'Proceed to Sign In'}
+            </Button>
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={onSubmit} className="space-y-4">
+          {error && (
+            <div role="alert" className="rounded-xl border border-danger-500/30 bg-danger-100 px-3.5 py-2.5 text-xs font-semibold text-danger-600">
+              {error}
+            </div>
+          )}
+          <FormField label="Verification Token">
+            <input
+              type="text"
+              required
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              className={inputClassName}
+              placeholder="Paste email change token..."
+            />
+          </FormField>
+          <Button type="submit" className="w-full" loading={loading}>
+            Confirm New Email
           </Button>
         </form>
       )}

@@ -54,6 +54,7 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  forward-headers-strategy: ${SKILLCRAFT_FORWARD_HEADERS_STRATEGY:none}
   error:
     include-stacktrace: never
     include-message: never

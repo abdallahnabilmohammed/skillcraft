@@ -65,12 +65,23 @@ public class Notification {
     ) {
         this.recipient = recipient;
         this.notificationType = notificationType;
-        this.title = title;
-        this.message = message;
+        this.title = clamp(title, 200);
+        this.message = clamp(message, 1000);
         this.referenceEntityType = referenceEntityType;
         this.referenceEntityId = referenceEntityId;
         this.read = false;
         this.createdAt = createdAt;
+    }
+
+    private static String clamp(String value, int maxLen) {
+        if (value == null) {
+            return "";
+        }
+        String trimmed = value.trim();
+        if (trimmed.length() <= maxLen) {
+            return trimmed;
+        }
+        return trimmed.substring(0, maxLen - 3) + "...";
     }
 
     public void markRead(Instant now) {

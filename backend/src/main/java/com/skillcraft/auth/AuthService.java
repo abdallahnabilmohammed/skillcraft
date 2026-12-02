@@ -8,6 +8,7 @@ import com.skillcraft.auth.dto.ResendVerificationRequest;
 import com.skillcraft.auth.dto.ResetPasswordRequest;
 import com.skillcraft.exception.DomainExceptions;
 import com.skillcraft.notification.AuthEmailEvent;
+import com.skillcraft.security.PasswordPolicy;
 import com.skillcraft.security.TokenHashUtil;
 import com.skillcraft.user.AccountStatus;
 import com.skillcraft.user.InstructorApplication;
@@ -19,7 +20,10 @@ import com.skillcraft.user.StudentProfileRepository;
 import com.skillcraft.user.User;
 import com.skillcraft.user.UserRepository;
 import com.skillcraft.user.UserRole;
+import jakarta.persistence.EntityManager;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -44,6 +48,7 @@ public class AuthService {
     private final SessionService sessionService;
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher eventPublisher;
+    private final EntityManager entityManager;
     private final String frontendBaseUrl;
 
     public AuthService(
@@ -55,6 +60,7 @@ public class AuthService {
             SessionService sessionService,
             PasswordEncoder passwordEncoder,
             ApplicationEventPublisher eventPublisher,
+            EntityManager entityManager,
             @Value("${skillcraft.frontend.base-url:http://localhost:5173}") String frontendBaseUrl
     ) {
         this.userRepository = userRepository;
@@ -65,6 +71,7 @@ public class AuthService {
         this.sessionService = sessionService;
         this.passwordEncoder = passwordEncoder;
         this.eventPublisher = eventPublisher;
+        this.entityManager = entityManager;
         this.frontendBaseUrl = frontendBaseUrl.endsWith("/")
                 ? frontendBaseUrl.substring(0, frontendBaseUrl.length() - 1)
                 : frontendBaseUrl;
@@ -147,19 +154,17 @@ public class AuthService {
         Optional<VerificationToken> latest = verificationTokenRepository
                 .findTopByUserIdAndTokenTypeOrderByCreatedAtDesc(user.getId(), VerificationTokenType.EMAIL_VERIFICATION);
         if (latest.isPresent() && latest.get().getCreatedAt().plusSeconds(RESEND_COOLDOWN_SECONDS).isAfter(now)) {
-            throw DomainExceptions.tooManyRequests(
-                    "VERIFICATION_RESEND_COOLDOWN",
-                    "Please wait 60 seconds before requesting a new verification link."
-            );
+            // M3: Return silently during per-user cooldown to avoid leaking unverified account status
+            return;
         }
 
         verificationTokenRepository.invalidateActiveTokens(user.getId(), VerificationTokenType.EMAIL_VERIFICATION, now);
         issueVerificationEmailToken(user, clientIp, now);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = com.skillcraft.exception.SkillCraftException.class)
     public void cancelPendingRegistration(CancelPendingRegistrationRequest request) {
-        User targetUser = null;
+        User targetUser;
         Instant now = Instant.now();
 
         if (request.token() != null && !request.token().isBlank()) {
@@ -171,11 +176,37 @@ public class AuthService {
                 throw DomainExceptions.badRequest("EXPIRED_VERIFICATION_TOKEN", "Verification token is no longer active.");
             }
             targetUser = token.getUser();
+            if (targetUser.getAccountStatus() != AccountStatus.ACTIVE) {
+                throw DomainExceptions.forbidden("ACCOUNT_DEACTIVATED", "Account is deactivated.");
+            }
+            if (targetUser.isEmailVerified() || targetUser.getRole() == UserRole.ADMIN) {
+                throw DomainExceptions.conflict("CANNOT_CANCEL_VERIFIED_ACCOUNT", "Only unverified registrations can be cancelled.");
+            }
         } else if (request.email() != null && !request.email().isBlank()
                 && request.password() != null && !request.password().isBlank()) {
-            User candidate = userRepository.findByEmailNormalized(User.normalizeEmail(request.email()))
-                    .orElseThrow(() -> DomainExceptions.unauthorized("INVALID_CREDENTIALS", "Invalid email or password."));
-            if (!passwordEncoder.matches(request.password(), candidate.getPasswordHash())) {
+            Optional<User> candidateOpt = userRepository.findByEmailNormalized(User.normalizeEmail(request.email()));
+            if (candidateOpt.isEmpty()) {
+                PasswordPolicy.performDummyMatch(passwordEncoder);
+                throw DomainExceptions.unauthorized("INVALID_CREDENTIALS", "Invalid email or password.");
+            }
+            User candidate = candidateOpt.get();
+            if (candidate.isEmailVerified()
+                    || candidate.getRole() == UserRole.ADMIN
+                    || candidate.getAccountStatus() != AccountStatus.ACTIVE) {
+                PasswordPolicy.performDummyMatch(passwordEncoder);
+                throw DomainExceptions.unauthorized("INVALID_CREDENTIALS", "Invalid email or password.");
+            }
+            if (candidate.isLocked(now)) {
+                throw DomainExceptions.locked(
+                        "ACCOUNT_LOCKED",
+                        "Account is temporarily locked after repeated failed login attempts. Try again later or reset your password."
+                );
+            }
+            if (!PasswordPolicy.matchesSafely(passwordEncoder, request.password(), candidate.getPasswordHash())) {
+                if (!PasswordPolicy.isWithinUtf8ByteLimit(request.password())) {
+                    PasswordPolicy.performDummyMatch(passwordEncoder);
+                }
+                recordFailedLoginAtomically(candidate.getId(), now);
                 throw DomainExceptions.unauthorized("INVALID_CREDENTIALS", "Invalid email or password.");
             }
             targetUser = candidate;
@@ -186,11 +217,7 @@ public class AuthService {
             );
         }
 
-        if (targetUser.isEmailVerified() || targetUser.getRole() == UserRole.ADMIN) {
-            throw DomainExceptions.conflict("CANNOT_CANCEL_VERIFIED_ACCOUNT", "Only unverified registrations can be cancelled.");
-        }
-
-        // D4: controlled removal of unused unverified stub account to release email
+        // D4 & A7: controlled removal of unused unverified stub account with child-first flush
         verificationTokenRepository.deleteByUserId(targetUser.getId());
         if (targetUser.getRole() == UserRole.STUDENT) {
             studentProfileRepository.deleteById(targetUser.getId());
@@ -198,7 +225,9 @@ public class AuthService {
             instructorApplicationRepository.deleteByInstructorId(targetUser.getId());
             instructorProfileRepository.deleteById(targetUser.getId());
         }
+        entityManager.flush();
         userRepository.delete(targetUser);
+        entityManager.flush();
     }
 
     @Transactional(noRollbackFor = com.skillcraft.exception.SkillCraftException.class)
@@ -206,8 +235,13 @@ public class AuthService {
         Instant now = Instant.now();
         String normalizedEmail = User.normalizeEmail(request.email());
 
-        User user = userRepository.findByEmailNormalized(normalizedEmail)
-                .orElseThrow(() -> DomainExceptions.unauthorized("INVALID_CREDENTIALS", "Invalid email or password."));
+        Optional<User> userOpt = userRepository.findByEmailNormalized(normalizedEmail);
+        if (userOpt.isEmpty()) {
+            // M3: Equalize BCrypt-12 timing for non-existent emails
+            PasswordPolicy.performDummyMatch(passwordEncoder);
+            throw DomainExceptions.unauthorized("INVALID_CREDENTIALS", "Invalid email or password.");
+        }
+        User user = userOpt.get();
 
         if (user.isLocked(now)) {
             throw DomainExceptions.locked(
@@ -216,15 +250,18 @@ public class AuthService {
             );
         }
 
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            user.recordFailedLogin(now, MAX_FAILED_LOGIN_ATTEMPTS, LOCKOUT_MINUTES);
-            userRepository.save(user);
+        if (!PasswordPolicy.matchesSafely(passwordEncoder, request.password(), user.getPasswordHash())) {
+            if (!PasswordPolicy.isWithinUtf8ByteLimit(request.password())) {
+                PasswordPolicy.performDummyMatch(passwordEncoder);
+            }
+            recordFailedLoginAtomically(user.getId(), now);
             throw DomainExceptions.unauthorized("INVALID_CREDENTIALS", "Invalid email or password.");
         }
 
         // Only reveal unverified or deactivated status AFTER password verification (NFR-SEC-04 & FR-AUTH-09)
-        user.clearLoginFailures(now);
-        userRepository.save(user);
+        if (user.getFailedLoginAttempts() != 0 || user.getLockedUntil() != null) {
+            userRepository.clearLoginFailuresAtomically(user.getId(), LocalDateTime.ofInstant(now, ZoneOffset.UTC));
+        }
 
         if (!user.isEmailVerified()) {
             throw DomainExceptions.forbidden(
@@ -276,10 +313,8 @@ public class AuthService {
         Optional<VerificationToken> latest = verificationTokenRepository
                 .findTopByUserIdAndTokenTypeOrderByCreatedAtDesc(user.getId(), VerificationTokenType.PASSWORD_RESET);
         if (latest.isPresent() && latest.get().getCreatedAt().plusSeconds(RESEND_COOLDOWN_SECONDS).isAfter(now)) {
-            throw DomainExceptions.tooManyRequests(
-                    "PASSWORD_RESET_COOLDOWN",
-                    "Please wait 60 seconds before requesting another password reset link."
-            );
+            // M3: Return silently on per-user cooldown so verified account status is not enumerated
+            return;
         }
 
         long userHourCount = verificationTokenRepository.countByUserIdAndTokenTypeAndCreatedAtAfter(
@@ -288,10 +323,8 @@ public class AuthService {
                 oneHourAgo
         );
         if (userHourCount >= PASSWORD_RESET_MAX_PER_HOUR) {
-            throw DomainExceptions.tooManyRequests(
-                    "PASSWORD_RESET_RATE_LIMIT",
-                    "Too many password recovery requests. Please try again later."
-            );
+            // M3: Return silently on per-user hourly cap; IP-level limit above still enforces visible 429
+            return;
         }
 
         verificationTokenRepository.invalidateActiveTokens(user.getId(), VerificationTokenType.PASSWORD_RESET, now);
@@ -354,6 +387,12 @@ public class AuthService {
         ));
     }
 
+    private void recordFailedLoginAtomically(Long userId, Instant now) {
+        LocalDateTime utcNow = LocalDateTime.ofInstant(now, ZoneOffset.UTC);
+        LocalDateTime lockUntilUtc = LocalDateTime.ofInstant(now.plusSeconds(LOCKOUT_MINUTES * 60L), ZoneOffset.UTC);
+        userRepository.recordFailedLoginAttemptAtomically(userId, utcNow, MAX_FAILED_LOGIN_ATTEMPTS, lockUntilUtc);
+    }
+
     private void issueVerificationEmailToken(User user, String clientIp, Instant now) {
         String rawToken = TokenHashUtil.generateOpaqueToken();
         VerificationToken token = new VerificationToken(
@@ -377,8 +416,11 @@ public class AuthService {
     }
 
     public static void validatePasswordConfirmation(String password, String confirmation) {
-        if (password == null || password.length() < 8) {
+        if (password == null || password.length() < PasswordPolicy.MIN_PASSWORD_LENGTH) {
             throw DomainExceptions.badRequest("WEAK_PASSWORD", "Password must contain at least 8 characters.");
+        }
+        if (!PasswordPolicy.isWithinUtf8ByteLimit(password)) {
+            throw DomainExceptions.badRequest("PASSWORD_TOO_LONG", "Password must not exceed 72 UTF-8 bytes.");
         }
         if (!password.equals(confirmation)) {
             throw DomainExceptions.badRequest("PASSWORD_MISMATCH", "Password and password confirmation do not match.");

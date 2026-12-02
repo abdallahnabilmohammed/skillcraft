@@ -12,6 +12,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class CookieHelper {
 
+    public static final String MEDIA_COOKIE_NAME = "sc_media_token";
+
     private final JwtProperties properties;
 
     public CookieHelper(JwtProperties properties) {
@@ -35,6 +37,32 @@ public class CookieHelper {
                 .secure(properties.refreshCookieSecure())
                 .sameSite("Lax")
                 .path("/api/v1/auth")
+                .maxAge(Duration.ZERO)
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    }
+
+    /**
+     * C3: Scoped HttpOnly cookie restricted exclusively to GET/HEAD /api/v1/media/files/**
+     * so native browser <video>, <a>, and <img> tags authenticate protected media cleanly.
+     */
+    public void addMediaTokenCookie(HttpServletResponse response, String accessToken) {
+        ResponseCookie cookie = ResponseCookie.from(MEDIA_COOKIE_NAME, accessToken)
+                .httpOnly(true)
+                .secure(properties.refreshCookieSecure())
+                .sameSite("Lax")
+                .path("/api/v1/media/files")
+                .maxAge(Duration.ofMinutes(properties.accessTokenMinutes()))
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    }
+
+    public void clearMediaTokenCookie(HttpServletResponse response) {
+        ResponseCookie cookie = ResponseCookie.from(MEDIA_COOKIE_NAME, "")
+                .httpOnly(true)
+                .secure(properties.refreshCookieSecure())
+                .sameSite("Lax")
+                .path("/api/v1/media/files")
                 .maxAge(Duration.ZERO)
                 .build();
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());

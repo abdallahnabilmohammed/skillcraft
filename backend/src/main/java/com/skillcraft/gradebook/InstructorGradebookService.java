@@ -341,6 +341,12 @@ public class InstructorGradebookService {
             }
             case FINAL_BOSS_MODEL -> {
                 if (!oldPassed && newPassed) {
+                    if (!enrollment.isFinalBossUnlocked()) {
+                        throw DomainExceptions.conflict(
+                                "FINAL_BOSS_LOCKED",
+                                "Cannot finalize course completion via Final Boss grade override while required lesson progress is below 100%."
+                        );
+                    }
                     finalBossExamService.finalizeCourseCompletion(
                             enrollment,
                             cycle,

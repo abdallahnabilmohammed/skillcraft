@@ -98,6 +98,7 @@ public class AuthController {
                 extractClientIp(httpRequest)
         );
         cookieHelper.addRefreshTokenCookie(httpResponse, issued.rawRefreshToken());
+        cookieHelper.addMediaTokenCookie(httpResponse, issued.accessToken());
         return ResponseEntity.ok(toAuthResponse(issued));
     }
 
@@ -110,20 +111,31 @@ public class AuthController {
         try {
             SessionService.IssuedSession rotated = sessionService.rotateRefreshToken(rawRefreshToken, Instant.now());
             cookieHelper.addRefreshTokenCookie(httpResponse, rotated.rawRefreshToken());
+            cookieHelper.addMediaTokenCookie(httpResponse, rotated.accessToken());
             return ResponseEntity.ok(toAuthResponse(rotated));
         } catch (RuntimeException ex) {
             cookieHelper.clearRefreshTokenCookie(httpResponse);
+            cookieHelper.clearMediaTokenCookie(httpResponse);
             throw ex;
         }
     }
 
     @PostMapping("/logout")
     public ResponseEntity<MessageResponse> logout(
-            @AuthenticationPrincipal SkillCraftPrincipal principal,
+            @AuthenticationPrincipal(errorOnInvalidType = false) SkillCraftPrincipal principal,
+            HttpServletRequest httpRequest,
             HttpServletResponse httpResponse
     ) {
-        sessionService.revokeSession(principal.sessionId(), SessionRevocationReason.LOGOUT, Instant.now());
+        Instant now = Instant.now();
+        if (principal != null) {
+            sessionService.revokeSession(principal.sessionId(), SessionRevocationReason.LOGOUT, now);
+        } else {
+            cookieHelper.extractRefreshToken(httpRequest)
+                    .ifPresent(rawRefresh -> sessionService.revokeSessionByRefreshToken(
+                            rawRefresh, SessionRevocationReason.LOGOUT, now));
+        }
         cookieHelper.clearRefreshTokenCookie(httpResponse);
+        cookieHelper.clearMediaTokenCookie(httpResponse);
         return ResponseEntity.ok(new MessageResponse("Logged out successfully."));
     }
 
@@ -149,6 +161,7 @@ public class AuthController {
     ) {
         authService.resetPassword(request);
         cookieHelper.clearRefreshTokenCookie(httpResponse);
+        cookieHelper.clearMediaTokenCookie(httpResponse);
         return ResponseEntity.ok(new MessageResponse("Password reset successful. Please log in with your new password."));
     }
 
@@ -166,10 +179,8 @@ public class AuthController {
     }
 
     private static String extractClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
+        // H3: Never blindly trust client-supplied X-Forwarded-For; rely on Servlet remoteAddr
+        // (configured via Spring Boot server.forward-headers-strategy when behind trusted proxies).
         return request.getRemoteAddr();
     }
 }

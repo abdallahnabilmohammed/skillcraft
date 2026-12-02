@@ -250,6 +250,12 @@ public class FinalBossExamService {
         if (cycle.getStatus() != EnrollmentCycleStatus.ACTIVE) {
             throw DomainExceptions.conflict("CYCLE_NOT_ACTIVE", "This Final Boss attempt belongs to an inactive cycle.");
         }
+        if (!enrollment.isFinalBossUnlocked()) {
+            throw DomainExceptions.forbidden(
+                    "FINAL_BOSS_LOCKED",
+                    "All required lesson activities must be completed before submitting the Final Boss exam."
+            );
+        }
 
         List<Question> questions = questionRepository
                 .findByAssessmentIdOrderByDisplayOrderAsc(attempt.getAssessment().getId());

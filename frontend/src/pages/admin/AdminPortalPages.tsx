@@ -12,11 +12,11 @@ export function AdminDashboardPage() {
     queryFn: adminApi.getStats,
   });
   const { data: pendingApps } = useQuery({
-    queryKey: ['admin', 'instructorApps'],
+    queryKey: ['admin', 'instructorApps', { size: 5 }],
     queryFn: () => adminApi.listInstructorApps(0, 5),
   });
   const { data: pendingCourses } = useQuery({
-    queryKey: ['admin', 'courseSubmissions'],
+    queryKey: ['admin', 'courseSubmissions', { size: 5 }],
     queryFn: () => adminApi.listCourseSubmissions(0, 5),
   });
 
@@ -76,7 +76,7 @@ export function AdminInstructorApprovalsPage() {
   const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
-    queryKey: ['admin', 'instructorApps'],
+    queryKey: ['admin', 'instructorApps', { size: 50 }],
     queryFn: () => adminApi.listInstructorApps(0, 50),
   });
 
@@ -159,7 +159,7 @@ export function AdminCourseApprovalsPage() {
   const [inspectVersionId, setInspectVersionId] = useState<number | null>(null);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['admin', 'courseSubmissions'],
+    queryKey: ['admin', 'courseSubmissions', { size: 50 }],
     queryFn: () => adminApi.listCourseSubmissions(0, 50),
   });
 

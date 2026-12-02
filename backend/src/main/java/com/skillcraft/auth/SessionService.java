@@ -11,6 +11,8 @@ import com.skillcraft.user.InstructorProfileRepository;
 import com.skillcraft.user.User;
 import com.skillcraft.user.UserRole;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -100,8 +102,20 @@ public class SessionService {
             throw DomainExceptions.unauthorized("SESSION_EXPIRED", "Session has expired or been revoked. Please log in again.");
         }
 
-        token.markUsed(now);
-        refreshTokenRepository.save(token);
+        // H6: Atomic single-use consumption prevents concurrent refresh token forking under READ COMMITTED
+        int consumed = refreshTokenRepository.markUsedAtomically(
+                token.getId(),
+                LocalDateTime.ofInstant(now, ZoneOffset.UTC)
+        );
+        if (consumed == 0) {
+            if (Boolean.TRUE.equals(refreshTokenRepository.isMarkedUsedInDb(token.getId()))) {
+                session.revoke(SessionRevocationReason.TOKEN_REPLAY_DETECTED, now);
+                userSessionRepository.save(session);
+                refreshTokenRepository.revokeAllBySessionId(session.getId(), now);
+                throw DomainExceptions.unauthorized("TOKEN_REPLAY_DETECTED", "Session terminated due to suspicious token reuse. Please log in again.");
+            }
+            throw DomainExceptions.unauthorized("SESSION_EXPIRED", "Session has expired or been revoked. Please log in again.");
+        }
 
         session.slideActivity(now, jwtProperties.sessionIdleTimeoutMinutes());
         userSessionRepository.save(session);
@@ -126,6 +140,20 @@ public class SessionService {
             session.revoke(reason, now);
             userSessionRepository.save(session);
             refreshTokenRepository.revokeAllBySessionId(sessionId, now);
+        });
+    }
+
+    @Transactional
+    public void revokeSessionByRefreshToken(String rawRefreshToken, SessionRevocationReason reason, Instant now) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            return;
+        }
+        String hash = TokenHashUtil.sha256Hex(rawRefreshToken.trim());
+        refreshTokenRepository.findWithSessionAndUserByTokenHash(hash).ifPresent(token -> {
+            UserSession session = token.getSession();
+            session.revoke(reason, now);
+            userSessionRepository.save(session);
+            refreshTokenRepository.revokeAllBySessionId(session.getId(), now);
         });
     }
 

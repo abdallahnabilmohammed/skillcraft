@@ -21,7 +21,7 @@ export function MyAdventuresPage() {
   const queryClient = useQueryClient();
 
   const { data: active, isLoading: loadingActive } = useQuery({
-    queryKey: ['student', 'adventures'],
+    queryKey: ['student', 'adventures', { size: 50 }],
     queryFn: () => studentApi.listMyAdventures(0, 50),
   });
 
@@ -226,7 +226,7 @@ export function CompletedAdventuresPage() {
   const [ratingValue, setRatingValue] = useState(10);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['student', 'completed'],
+    queryKey: ['student', 'completed', { size: 50 }],
     queryFn: () => studentApi.listCompletedAdventures(0, 50),
   });
 
