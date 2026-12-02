@@ -874,15 +874,17 @@ export function CourseBuilderPage() {
                   <option value="TRUE_FALSE">True / False</option>
                 </select>
               </div>
-              <input
+              <textarea
+                rows={3}
+                maxLength={2000}
                 value={q.questionText}
                 onChange={(e) =>
                   setQuestionsDraft((prev) =>
                     prev.map((item, idx) => (idx === qIdx ? { ...item, questionText: e.target.value } : item))
                   )
                 }
-                className={inputClassName}
-                placeholder="Question prompt..."
+                className={`${inputClassName} resize-y`}
+                placeholder="Question prompt... (Press Enter for multiple lines, e.g. code snippets or expected output)"
               />
               <div className="space-y-1.5">
                 {q.options.map((opt, oIdx) => (

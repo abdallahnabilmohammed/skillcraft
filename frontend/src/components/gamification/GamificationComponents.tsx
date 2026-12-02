@@ -128,7 +128,7 @@ export function CourseCard({
   showFavoriteButton?: boolean;
 }) {
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-surface-border bg-white shadow-[var(--shadow-soft)] transition-all duration-200 hover:-translate-y-1 hover:border-violet-400/60 hover:shadow-[var(--shadow-card-hover)]">
+    <article className="group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-surface-border bg-white shadow-[var(--shadow-soft)] transition-all duration-200 hover:-translate-y-1 hover:border-violet-400/60 hover:shadow-[var(--shadow-card-hover)]">
       <div className="relative aspect-[16/9] overflow-hidden bg-dark-fantasy">
         {course.courseImageUrl ? (
           <img
@@ -150,11 +150,12 @@ export function CourseCard({
           <button
             type="button"
             onClick={(e) => {
+              e.stopPropagation();
               e.preventDefault();
               onToggleFavorite(course);
             }}
             aria-label={course.favorited ? 'Remove from favorites' : 'Add to favorites'}
-            className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-indigo-950/70 text-white backdrop-blur-sm transition hover:bg-indigo-900 cursor-pointer"
+            className="absolute right-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-indigo-950/70 text-white backdrop-blur-sm transition hover:bg-indigo-900 cursor-pointer"
           >
             <Heart className={`h-4 w-4 ${course.favorited ? 'fill-pink-400 text-pink-400' : 'text-white'}`} />
           </button>
@@ -167,8 +168,13 @@ export function CourseCard({
           <XpBadge xp={course.totalRequiredLessonXp + 40} size="sm" />
         </div>
 
-        <Link to={`/courses/${course.courseId}`} className="group-hover:text-violet-600 transition-colors">
-          <h3 className="line-clamp-2 text-base font-bold text-ink-primary">{course.name}</h3>
+        <Link
+          to={`/courses/${course.courseId}`}
+          className="group-hover:text-violet-600 transition-colors focus:outline-none after:absolute after:inset-0 after:z-10 after:content-['']"
+        >
+          <h3 className="line-clamp-2 text-base font-bold text-ink-primary group-hover:text-violet-600 transition-colors">
+            {course.name}
+          </h3>
         </Link>
         <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-ink-muted">{course.description}</p>
 

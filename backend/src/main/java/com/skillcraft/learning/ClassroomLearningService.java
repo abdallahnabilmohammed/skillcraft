@@ -149,33 +149,39 @@ public class ClassroomLearningService {
         }
 
         boolean isCompletedCourse = enrollment.getStatus() == EnrollmentStatus.COMPLETED;
-        List<ClassroomLessonView> lessonViews = lessons.stream().map(lesson -> {
+        List<ClassroomLessonView> lessonViews = new ArrayList<>(lessons.size());
+        boolean previousPrerequisiteMet = true;
+        for (Lesson lesson : lessons) {
             UUID key = lesson.getLessonKey();
             Assessment check = checksByKey.get(key);
             Assessment exercise = exercisesByKey.get(key);
+            boolean unlocked = isCompletedCourse || previousPrerequisiteMet;
             boolean videoDone = completedVideos.contains(key);
             boolean checkPassed = passedChecks.contains(key);
-            boolean exerciseUnlocked = isCompletedCourse || checkPassed;
+            boolean exerciseUnlocked = unlocked && (isCompletedCourse || checkPassed);
             boolean exercisePassed = checkPassed && passedExercises.contains(key);
             int lessonXp = (videoDone ? 10 : 0)
                     + (checkPassed ? 10 : 0)
                     + (exercisePassed ? 20 : 0);
 
-            String videoStreamUrl = (lesson.getVideoSourceType() == VideoSourceType.UPLOADED_FILE
-                    && lesson.getVideoMedia() != null)
+            String videoStreamUrl = unlocked
+                    && lesson.getVideoSourceType() == VideoSourceType.UPLOADED_FILE
+                    && lesson.getVideoMedia() != null
                     ? "/api/v1/media/files/" + lesson.getVideoMedia().getPublicId()
                     : null;
+            String externalVideoEmbedUrl = unlocked ? lesson.getExternalVideoEmbedUrl() : null;
 
-            return new ClassroomLessonView(
+            lessonViews.add(new ClassroomLessonView(
                     lesson.getId(),
                     key,
                     lesson.getTitle(),
                     lesson.getDescription(),
                     lesson.getDisplayOrder(),
+                    unlocked,
                     lesson.getVideoSourceType(),
                     videoStreamUrl,
                     lesson.getExternalVideoProvider(),
-                    lesson.getExternalVideoEmbedUrl(),
+                    externalVideoEmbedUrl,
                     videoDone,
                     checkPassed,
                     check != null ? questionCounts.getOrDefault(check.getId(), 0) : 0,
@@ -185,8 +191,11 @@ public class ClassroomLearningService {
                     exercise != null ? questionCounts.getOrDefault(exercise.getId(), 0) : 0,
                     exercise != null && exercise.getPassingCorrectCount() != null ? exercise.getPassingCorrectCount() : 1,
                     lessonXp
-            );
-        }).toList();
+            ));
+
+            // Sequential gate: unlocking the next lesson requires completing this lesson's video AND passing its 5-question check
+            previousPrerequisiteMet = previousPrerequisiteMet && videoDone && checkPassed;
+        }
 
         List<ClassroomMaterialView> materialViews = materials.stream().map(m -> {
             MediaFile mf = m.getMediaFile();
@@ -239,7 +248,7 @@ public class ClassroomLearningService {
         EnrollmentCycle cycle = ctx.cycle();
         CourseVersion version = ctx.version();
 
-        Lesson lesson = findLessonInVersion(version.getId(), lessonKey);
+        Lesson lesson = findUnlockedLessonInVersion(enrollment, cycle, version.getId(), lessonKey);
 
         if (enrollment.getStatus() == EnrollmentStatus.COMPLETED) {
             return new VideoCompletionResult(
@@ -302,7 +311,7 @@ public class ClassroomLearningService {
     @Transactional(readOnly = true)
     public StudentAssessmentView getLessonCheck(Long studentId, Long courseId, UUID lessonKey) {
         ClassroomContext ctx = loadClassroomContext(studentId, courseId);
-        Lesson lesson = findLessonInVersion(ctx.version().getId(), lessonKey);
+        Lesson lesson = findUnlockedLessonInVersion(ctx.enrollment(), ctx.cycle(), ctx.version().getId(), lessonKey);
         Assessment check = assessmentRepository
                 .findByCourseVersionIdAndLessonKeyAndAssessmentType(
                         ctx.version().getId(), lessonKey, AssessmentType.LESSON_CHECK
@@ -335,7 +344,7 @@ public class ClassroomLearningService {
         EnrollmentCycle cycle = ctx.cycle();
         CourseVersion version = ctx.version();
 
-        findLessonInVersion(version.getId(), lessonKey);
+        findUnlockedLessonInVersion(enrollment, cycle, version.getId(), lessonKey);
         Assessment check = assessmentRepository
                 .findByCourseVersionIdAndLessonKeyAndAssessmentType(
                         version.getId(), lessonKey, AssessmentType.LESSON_CHECK
@@ -401,7 +410,7 @@ public class ClassroomLearningService {
     @Transactional(readOnly = true)
     public StudentAssessmentView getLessonExercise(Long studentId, Long courseId, UUID lessonKey) {
         ClassroomContext ctx = loadClassroomContext(studentId, courseId);
-        Lesson lesson = findLessonInVersion(ctx.version().getId(), lessonKey);
+        Lesson lesson = findUnlockedLessonInVersion(ctx.enrollment(), ctx.cycle(), ctx.version().getId(), lessonKey);
         requireExerciseUnlocked(ctx.enrollment(), ctx.cycle(), lessonKey);
 
         Assessment exercise = assessmentRepository
@@ -435,7 +444,7 @@ public class ClassroomLearningService {
         EnrollmentCycle cycle = ctx.cycle();
         CourseVersion version = ctx.version();
 
-        findLessonInVersion(version.getId(), lessonKey);
+        findUnlockedLessonInVersion(enrollment, cycle, version.getId(), lessonKey);
         requireExerciseUnlocked(enrollment, cycle, lessonKey);
 
         Assessment exercise = assessmentRepository
@@ -511,11 +520,43 @@ public class ClassroomLearningService {
         return new ClassroomContext(enrollment, cycle, version);
     }
 
-    private Lesson findLessonInVersion(Long versionId, UUID lessonKey) {
-        return lessonRepository.findByCourseVersionIdOrderByDisplayOrderAsc(versionId).stream()
-                .filter(l -> l.getLessonKey().equals(lessonKey))
-                .findFirst()
-                .orElseThrow(() -> DomainExceptions.notFound("LESSON_NOT_FOUND", "Lesson not found in this course."));
+    private Lesson findUnlockedLessonInVersion(
+            Enrollment enrollment,
+            EnrollmentCycle cycle,
+            Long versionId,
+            UUID lessonKey
+    ) {
+        List<Lesson> lessons = lessonRepository.findByCourseVersionIdOrderByDisplayOrderAsc(versionId);
+        int targetIndex = -1;
+        for (int i = 0; i < lessons.size(); i++) {
+            if (lessons.get(i).getLessonKey().equals(lessonKey)) {
+                targetIndex = i;
+                break;
+            }
+        }
+        if (targetIndex < 0) {
+            throw DomainExceptions.notFound("LESSON_NOT_FOUND", "Lesson not found in this course.");
+        }
+
+        if (enrollment.getStatus() != EnrollmentStatus.COMPLETED && targetIndex > 0) {
+            for (int i = 0; i < targetIndex; i++) {
+                Lesson prev = lessons.get(i);
+                boolean prevVideoDone = videoCompletionRepository
+                        .existsByEnrollmentCycleIdAndLessonKey(cycle.getId(), prev.getLessonKey());
+                boolean prevCheckPassed = attemptRepository
+                        .existsByEnrollmentCycleIdAndAssessmentTypeAndLessonKeyAndReviewPracticeFalseAndPassedTrue(
+                                cycle.getId(), AssessmentType.LESSON_CHECK, prev.getLessonKey()
+                        );
+                if (!prevVideoDone || !prevCheckPassed) {
+                    throw DomainExceptions.forbidden(
+                            "LESSON_LOCKED",
+                            "Complete Lesson " + prev.getDisplayOrder() + " (\"" + prev.getTitle()
+                                    + "\") video and pass its 5-question Lesson Check before accessing this lesson."
+                    );
+                }
+            }
+        }
+        return lessons.get(targetIndex);
     }
 
     private void requireExerciseUnlocked(Enrollment enrollment, EnrollmentCycle cycle, UUID lessonKey) {

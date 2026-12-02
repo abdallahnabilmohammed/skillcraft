@@ -178,6 +178,7 @@ export interface ClassroomLesson {
   title: string;
   description: string | null;
   displayOrder: number;
+  unlocked: boolean;
   videoSourceType: VideoSourceType;
   videoStreamUrl: string | null;
   externalVideoProvider: ExternalVideoProvider | null;

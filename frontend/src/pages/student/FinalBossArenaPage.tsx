@@ -172,7 +172,7 @@ export function FinalBossArenaPage() {
             <div className="space-y-4">
               {activeAttempt.questions.map((q) => (
                 <div key={q.questionId} className="glass-dark rounded-2xl p-5">
-                  <p className="mb-3.5 text-sm font-bold text-white">
+                  <p className="mb-3.5 text-sm font-bold text-white whitespace-pre-wrap break-words">
                     {q.displayOrder}. {q.questionText}
                   </p>
                   <div className="space-y-2">
@@ -261,7 +261,7 @@ export function FinalBossArenaPage() {
                   </h3>
                   {result.incorrectAnswers.map((item) => (
                     <div key={item.questionId} className="rounded-xl bg-indigo-950/70 p-3.5 text-xs">
-                      <p className="font-semibold text-white">{item.questionText}</p>
+                      <p className="font-semibold text-white whitespace-pre-wrap break-words">{item.questionText}</p>
                       <p className="mt-1 text-pink-300">
                         Your answer: {item.selectedOptionText ?? 'Unanswered'}
                       </p>

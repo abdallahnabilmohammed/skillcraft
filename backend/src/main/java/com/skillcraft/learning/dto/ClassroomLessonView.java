@@ -10,6 +10,7 @@ public record ClassroomLessonView(
         String title,
         String description,
         int displayOrder,
+        boolean unlocked,
         VideoSourceType videoSourceType,
         String videoStreamUrl,
         ExternalVideoProvider externalVideoProvider,

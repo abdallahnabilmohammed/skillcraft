@@ -128,9 +128,9 @@ export function ExplorePage() {
                   setPage(0);
                 }}
                 aria-label="Filter by difficulty"
-                className="w-full rounded-xl border border-white/20 bg-indigo-950/80 px-3.5 py-2.5 text-sm text-white focus:border-violet-400 focus:outline-none"
+                className="w-full whitespace-nowrap rounded-xl border border-white/20 bg-indigo-950/80 px-3 py-2.5 text-sm text-white focus:border-violet-400 focus:outline-none"
               >
-                <option value="">Any Difficulty</option>
+                <option value="">All Levels</option>
                 {[1, 2, 3, 4, 5].map((lv) => (
                   <option key={lv} value={String(lv)}>
                     Difficulty {lv}

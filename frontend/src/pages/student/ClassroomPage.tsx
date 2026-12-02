@@ -95,6 +95,7 @@ export function ClassroomPage() {
         : studentApi.getLessonExercise(id, activeLesson!.lessonKey),
     enabled:
       !!activeLesson &&
+      activeLesson.unlocked &&
       (activeTab === 'check' || (activeTab === 'exercise' && activeLesson.exerciseUnlocked)),
   });
 
@@ -242,43 +243,66 @@ export function ClassroomPage() {
               Lessons ({classroom.lessons.length})
             </h2>
             <div className="space-y-2">
-              {classroom.lessons.map((lesson) => {
+              {classroom.lessons.map((lesson, idx) => {
                 const isSelected = activeLesson?.lessonKey === lesson.lessonKey;
+                const locked = !lesson.unlocked;
                 const fullyDone = lesson.videoCompleted && lesson.checkPassed && lesson.exercisePassed;
+                const prevLesson = idx > 0 ? classroom.lessons[idx - 1] : null;
                 return (
                   <button
                     key={lesson.lessonKey}
                     type="button"
-                    onClick={() => switchLesson(lesson.lessonKey)}
-                    className={`w-full rounded-xl border p-3 text-left transition cursor-pointer ${
-                      isSelected
-                        ? 'border-violet-500 bg-violet-50 shadow-xs'
-                        : 'border-surface-border bg-white hover:border-violet-300'
+                    onClick={() => {
+                      if (locked) {
+                        showToast(
+                          prevLesson
+                            ? `Complete Lesson ${prevLesson.displayOrder}'s video and pass its 5-question Check to unlock Lesson ${lesson.displayOrder}.`
+                            : 'Complete the previous lesson video and 5-question Check first.',
+                          'info'
+                        );
+                        return;
+                      }
+                      switchLesson(lesson.lessonKey);
+                    }}
+                    className={`w-full rounded-xl border p-3 text-left transition ${
+                      locked
+                        ? 'cursor-not-allowed border-surface-border bg-surface-subtle/60 opacity-65'
+                        : isSelected
+                        ? 'cursor-pointer border-violet-500 bg-violet-50 shadow-xs'
+                        : 'cursor-pointer border-surface-border bg-white hover:border-violet-300'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <span className="text-sm font-bold text-ink-primary">
                         {lesson.displayOrder}. {lesson.title}
                       </span>
-                      {fullyDone ? (
+                      {locked ? (
+                        <Lock className="h-4 w-4 shrink-0 text-ink-muted" />
+                      ) : fullyDone ? (
                         <CheckCircle2 className="h-4 w-4 shrink-0 text-success-600" />
                       ) : (
                         <span className="font-numeric text-xs font-bold text-warning-600">{lesson.lessonXpEarned}/40 XP</span>
                       )}
                     </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
-                      <span className={lesson.videoCompleted ? 'text-success-600' : 'text-ink-muted'}>
-                        {lesson.videoCompleted ? '✓ Video' : '○ Video'}
-                      </span>
-                      <span className="text-surface-border-strong">•</span>
-                      <span className={lesson.checkPassed ? 'text-success-600' : 'text-ink-muted'}>
-                        {lesson.checkPassed ? '✓ Check' : '○ Check'}
-                      </span>
-                      <span className="text-surface-border-strong">•</span>
-                      <span className={lesson.exercisePassed ? 'text-success-600' : 'text-ink-muted'}>
-                        {lesson.exercisePassed ? '✓ Exercise' : lesson.exerciseUnlocked ? '○ Exercise' : '🔒 Exercise'}
-                      </span>
-                    </div>
+                    {locked ? (
+                      <p className="mt-1.5 text-[11px] font-semibold text-ink-muted">
+                        🔒 Finish previous video &amp; 5-question Check to unlock
+                      </p>
+                    ) : (
+                      <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                        <span className={lesson.videoCompleted ? 'text-success-600' : 'text-ink-muted'}>
+                          {lesson.videoCompleted ? '✓ Video' : '○ Video'}
+                        </span>
+                        <span className="text-surface-border-strong">•</span>
+                        <span className={lesson.checkPassed ? 'text-success-600' : 'text-ink-muted'}>
+                          {lesson.checkPassed ? '✓ Check' : '○ Check'}
+                        </span>
+                        <span className="text-surface-border-strong">•</span>
+                        <span className={lesson.exercisePassed ? 'text-success-600' : 'text-ink-muted'}>
+                          {lesson.exercisePassed ? '✓ Exercise' : lesson.exerciseUnlocked ? '○ Exercise' : '🔒 Exercise'}
+                        </span>
+                      </div>
+                    )}
                   </button>
                 );
               })}
@@ -313,7 +337,15 @@ export function ClassroomPage() {
 
         {/* Right Main Learning Panel */}
         <div className="space-y-5 lg:col-span-8">
-          {activeLesson && (
+          {activeLesson && !activeLesson.unlocked ? (
+            <Card className="p-8 text-center">
+              <Lock className="mx-auto h-10 w-10 text-ink-muted" />
+              <h2 className="mt-3 text-lg font-bold text-ink-primary">Lesson Locked</h2>
+              <p className="mt-1 text-sm text-ink-muted">
+                Complete the previous lesson&apos;s video and pass its 5-question Lesson Check to unlock this lesson.
+              </p>
+            </Card>
+          ) : activeLesson && (
             <>
               {/* Lesson Tabs */}
               <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-surface-border bg-white p-2">
@@ -457,7 +489,7 @@ export function ClassroomPage() {
                       return (
                         <div key={q.questionId} className="rounded-2xl border border-surface-border bg-surface-canvas/50 p-4">
                           <div className="mb-3 flex items-start justify-between gap-2">
-                            <p className="text-sm font-bold text-ink-primary">
+                            <p className="text-sm font-bold text-ink-primary whitespace-pre-wrap break-words">
                               {q.displayOrder}. {q.questionText}
                             </p>
                             {fb && (

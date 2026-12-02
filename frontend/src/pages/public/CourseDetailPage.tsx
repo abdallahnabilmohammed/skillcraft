@@ -18,7 +18,7 @@ import { discoveryApi, studentApi } from '../../api/endpoints';
 import { extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { useToast } from '../../components/ui/ToastContext';
-import { Badge, Button, Card, Spinner } from '../../components/ui/Primitives';
+import { Badge, Button, Card, LinkButton, Spinner } from '../../components/ui/Primitives';
 import { DifficultyBadge, XpBadge } from '../../components/gamification/GamificationComponents';
 
 export function CourseDetailPage() {
@@ -162,11 +162,9 @@ export function CourseDetailPage() {
 
                 <div className="space-y-3 p-5">
                   {!user ? (
-                    <Link to="/login" className="block">
-                      <Button variant="gold" size="lg" className="w-full">
-                        Sign In to Enroll
-                      </Button>
-                    </Link>
+                    <LinkButton to="/login" variant="gold" size="lg" className="w-full">
+                      Sign In to Enroll
+                    </LinkButton>
                   ) : user.role !== 'STUDENT' ? (
                     <p className="text-center text-xs text-white/75">
                       Enrollments are available to Student accounts.
@@ -176,18 +174,14 @@ export function CourseDetailPage() {
                       <Badge tone="gold" className="w-full justify-center py-1.5">
                         <Trophy className="h-4 w-4" /> Adventure Completed!
                       </Badge>
-                      <Link to={`/learn/${course.courseId}`} className="block">
-                        <Button variant="dark-glass" className="w-full">
-                          Review Classroom
-                        </Button>
-                      </Link>
+                      <LinkButton to={`/learn/${course.courseId}`} variant="dark-glass" className="w-full">
+                        Review Classroom
+                      </LinkButton>
                     </div>
                   ) : enrollment?.status === 'IN_PROGRESS' ? (
-                    <Link to={`/learn/${course.courseId}`} className="block">
-                      <Button variant="gold" size="lg" className="w-full">
-                        <Play className="h-4 w-4" /> Continue Adventure ({Math.round(enrollment.progressPercentage)}%)
-                      </Button>
-                    </Link>
+                    <LinkButton to={`/learn/${course.courseId}`} variant="gold" size="lg" className="w-full">
+                      <Play className="h-4 w-4" /> Continue Adventure ({Math.round(enrollment.progressPercentage)}%)
+                    </LinkButton>
                   ) : enrollment?.status === 'NOT_STARTED' ? (
                     <Button
                       variant="gold"

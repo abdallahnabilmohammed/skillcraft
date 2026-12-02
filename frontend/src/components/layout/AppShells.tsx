@@ -101,6 +101,7 @@ export function PublicLayout() {
             onClick={() => setMobileOpen((o) => !o)}
             className="rounded-xl p-2 text-white hover:bg-white/10 md:hidden"
             aria-label="Toggle navigation"
+            aria-expanded={mobileOpen}
           >
             {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>

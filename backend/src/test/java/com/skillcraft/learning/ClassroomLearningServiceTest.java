@@ -271,6 +271,58 @@ class ClassroomLearningServiceTest {
         verify(attemptRepository).findMaxLessonAttemptNumber(600L, AssessmentType.LESSON_CHECK, lessonKey);
     }
 
+    @Test
+    void sequentialLessonLockingRequiresPreviousVideoAndPassedCheck() {
+        UUID lesson2Key = UUID.randomUUID();
+        Lesson lesson2 = Lesson.withExternalVideo(
+                version, lesson2Key, "Lesson 2", "Next", 2,
+                ExternalVideoProvider.YOUTUBE, "abc12345678", "https://www.youtube-nocookie.com/embed/abc12345678", now
+        );
+        ReflectionTestUtils.setField(lesson2, "id", 301L);
+
+        when(enrollmentRepository.findDetailedByStudentIdAndCourseId(10L, 100L)).thenReturn(Optional.of(enrollment));
+        when(courseVersionRepository.findDetailedById(200L)).thenReturn(Optional.of(version));
+        when(cycleRepository.findByEnrollmentIdAndCycleNumber(500L, 1)).thenReturn(Optional.of(cycle));
+        when(lessonRepository.findByCourseVersionIdOrderByDisplayOrderAsc(200L)).thenReturn(List.of(lesson, lesson2));
+
+        // 1. Neither video nor check done on Lesson 1 -> Lesson 2 is locked
+        when(videoCompletionRepository.existsByEnrollmentCycleIdAndLessonKey(600L, lessonKey)).thenReturn(false);
+        assertThatThrownBy(() -> service.markVideoCompleted(10L, 100L, lesson2Key))
+                .isInstanceOf(SkillCraftException.class)
+                .extracting("errorCode")
+                .isEqualTo("LESSON_LOCKED");
+
+        // 2. Video done on Lesson 1, but 5-question Lesson Check NOT passed yet -> Lesson 2 still locked
+        when(videoCompletionRepository.existsByEnrollmentCycleIdAndLessonKey(600L, lessonKey)).thenReturn(true);
+        when(attemptRepository.existsByEnrollmentCycleIdAndAssessmentTypeAndLessonKeyAndReviewPracticeFalseAndPassedTrue(
+                600L, AssessmentType.LESSON_CHECK, lessonKey
+        )).thenReturn(false);
+        assertThatThrownBy(() -> service.markVideoCompleted(10L, 100L, lesson2Key))
+                .isInstanceOf(SkillCraftException.class)
+                .extracting("errorCode")
+                .isEqualTo("LESSON_LOCKED");
+        assertThatThrownBy(() -> service.getLessonCheck(10L, 100L, lesson2Key))
+                .isInstanceOf(SkillCraftException.class)
+                .extracting("errorCode")
+                .isEqualTo("LESSON_LOCKED");
+
+        // 3. Both video AND check passed on Lesson 1 -> Lesson 2 unlocks and video completion succeeds!
+        when(attemptRepository.existsByEnrollmentCycleIdAndAssessmentTypeAndLessonKeyAndReviewPracticeFalseAndPassedTrue(
+                600L, AssessmentType.LESSON_CHECK, lessonKey
+        )).thenReturn(true);
+        when(videoCompletionRepository.existsByEnrollmentCycleIdAndLessonKey(600L, lesson2Key)).thenReturn(false);
+        when(xpLedgerService.creditActivityXp(
+                eq(enrollment), eq(cycle), eq(XpActivityType.VIDEO_COMPLETION), eq(lesson2Key),
+                eq(XpEventReason.INITIAL_COMPLETION), any(), eq(null), eq(null), any()
+        )).thenReturn(10);
+        when(progressionService.recalculateActiveCourseProgress(eq(enrollment), eq(cycle), eq(version), any()))
+                .thenReturn(enrollment);
+
+        VideoCompletionResult res = service.markVideoCompleted(10L, 100L, lesson2Key);
+        assertThat(res.alreadyCompleted()).isFalse();
+        assertThat(res.profileXpDelta()).isEqualTo(10);
+    }
+
     private void stubActiveContext() {
         when(enrollmentRepository.findDetailedByStudentIdAndCourseId(10L, 100L)).thenReturn(Optional.of(enrollment));
         when(courseVersionRepository.findDetailedById(200L)).thenReturn(Optional.of(version));
