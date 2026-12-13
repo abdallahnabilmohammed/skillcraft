@@ -1,5 +1,5 @@
 # SkillCraft — Gamified Learning Management System
-
+.
 **Tagline:** *Your learning adventure awaits!*
 
 SkillCraft is an English-language, responsive, gamified Learning Management System (LMS) built from scratch according to **SRS v1.2 (Finalized Requirements Baseline)** with a **Mixed Fantasy** visual identity (**Dark Fantasy**, **Light Fantasy**, and **Professional Fantasy**).
