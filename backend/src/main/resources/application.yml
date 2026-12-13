@@ -71,7 +71,10 @@ skillcraft:
     provider: LOCAL
     local-root: ${SKILLCRAFT_STORAGE_LOCAL_ROOT:./storage}
   mail:
+    provider: ${SKILLCRAFT_MAIL_PROVIDER:smtp}
+    api-key: ${SKILLCRAFT_MAIL_API_KEY:}
     from: ${SKILLCRAFT_MAIL_FROM:no-reply@skillcraft.local}
+    from-name: ${SKILLCRAFT_MAIL_FROM_NAME:SkillCraft}
   jwt:
     issuer: skillcraft-backend
     secret: ${SKILLCRAFT_JWT_SECRET}
