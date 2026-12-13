@@ -40,9 +40,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             key={t.id}
             className={`pointer-events-auto flex items-start gap-3 rounded-2xl border px-4 py-3 shadow-lg transition-all ${
               t.variant === 'success'
-                ? 'border-success-500/30 bg-white text-ink-primary'
+                ? 'sc-toast-light border-success-500/30 bg-white text-ink-primary'
                 : t.variant === 'error'
-                ? 'border-danger-500/30 bg-white text-ink-primary'
+                ? 'sc-toast-light border-danger-500/30 bg-white text-ink-primary'
                 : 'border-violet-500/30 bg-indigo-900 text-white'
             }`}
           >

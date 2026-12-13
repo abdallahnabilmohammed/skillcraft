@@ -115,8 +115,8 @@ export function CourseDetailPage() {
   return (
     <div>
       {/* === DARK FANTASY COURSE BANNER === */}
-      <section className="bg-dark-fantasy py-12 text-white">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section className="sc-section-pad bg-dark-fantasy text-white">
+        <div className="mx-auto max-w-7xl">
           <Link to="/explore" className="mb-5 inline-flex items-center gap-1.5 text-xs font-semibold text-white/75 hover:text-gold-300">
             <ArrowLeft className="h-3.5 w-3.5" /> Back to Explore Adventures
           </Link>
@@ -239,7 +239,7 @@ export function CourseDetailPage() {
       </section>
 
       {/* === LIGHT FANTASY: SYLLABUS & REWARD BREAKDOWN === */}
-      <section className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:px-8">
+      <section className="sc-section-pad mx-auto grid max-w-7xl grid-cols-1 gap-8 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-8">
           <Card className="p-6">
             <h2 className="text-lg font-bold text-ink-primary">Target Audience</h2>

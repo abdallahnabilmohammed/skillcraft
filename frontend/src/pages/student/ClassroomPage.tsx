@@ -195,7 +195,7 @@ export function ClassroomPage() {
   return (
     <div className="space-y-6">
       {/* Top Progress Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-surface-border bg-white p-5 shadow-[var(--shadow-soft)]">
+      <div className="sc-classroom-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-surface-border bg-white p-5 shadow-[var(--shadow-soft)]">
         <div className="space-y-1">
           <Link to="/student/adventures" className="inline-flex items-center gap-1 text-xs font-semibold text-violet-600 hover:underline">
             <ArrowLeft className="h-3.5 w-3.5" /> My Adventures
@@ -348,12 +348,12 @@ export function ClassroomPage() {
           ) : activeLesson && (
             <>
               {/* Lesson Tabs */}
-              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-surface-border bg-white p-2">
+              <div className="sc-segmented-track flex flex-wrap items-center gap-2 rounded-2xl border border-surface-border bg-white p-2">
                 <button
                   type="button"
                   onClick={() => switchTab('video')}
-                  className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition cursor-pointer ${
-                    activeTab === 'video' ? 'bg-magic-gradient text-white' : 'text-ink-secondary hover:bg-violet-50'
+                  className={`sc-segmented-tab inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition cursor-pointer ${
+                    activeTab === 'video' ? 'sc-segmented-tab-active bg-magic-gradient text-white' : 'text-ink-secondary hover:bg-violet-50'
                   }`}
                 >
                   <PlayCircle className="h-4 w-4" /> Video (+10 XP)
@@ -361,8 +361,8 @@ export function ClassroomPage() {
                 <button
                   type="button"
                   onClick={() => switchTab('check')}
-                  className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition cursor-pointer ${
-                    activeTab === 'check' ? 'bg-magic-gradient text-white' : 'text-ink-secondary hover:bg-violet-50'
+                  className={`sc-segmented-tab inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition cursor-pointer ${
+                    activeTab === 'check' ? 'sc-segmented-tab-active bg-magic-gradient text-white' : 'text-ink-secondary hover:bg-violet-50'
                   }`}
                 >
                   <CheckCircle2 className="h-4 w-4" /> Lesson Check (+10 XP)
@@ -371,11 +371,11 @@ export function ClassroomPage() {
                   type="button"
                   disabled={!activeLesson.exerciseUnlocked}
                   onClick={() => switchTab('exercise')}
-                  className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                  className={`sc-segmented-tab inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
                     !activeLesson.exerciseUnlocked
                       ? 'cursor-not-allowed opacity-50 text-ink-muted'
                       : activeTab === 'exercise'
-                      ? 'bg-magic-gradient text-white cursor-pointer'
+                      ? 'sc-segmented-tab-active bg-magic-gradient text-white cursor-pointer'
                       : 'text-ink-secondary hover:bg-violet-50 cursor-pointer'
                   }`}
                 >

@@ -117,7 +117,7 @@ export function InstructorDashboardPage() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         <Card surface="pro" className="p-5">
           <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">Total Courses</p>
           <p className="mt-2 font-numeric text-3xl font-bold text-indigo-900">{courses?.totalElements ?? 0}</p>
@@ -553,8 +553,9 @@ export function InstructorCourseRosterPage() {
         <EmptyState icon={<Users className="h-7 w-7" />} title="No Enrolled Students Yet" description="Approved students will appear here." />
       ) : (
         <>
-          <Card surface="pro" className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <Card surface="pro" className="overflow-hidden">
+            <div className="sc-table-scroll">
+              <table className="w-full min-w-[640px] text-left text-sm">
               <thead className="border-b border-surface-border bg-surface-subtle/60 text-xs font-bold uppercase text-ink-muted">
                 <tr>
                   <th className="px-4 py-3">Student</th>
@@ -586,7 +587,8 @@ export function InstructorCourseRosterPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+              </table>
+            </div>
           </Card>
           <Pagination page={data.page} totalPages={data.totalPages} onPageChange={setPage} />
         </>
@@ -682,11 +684,12 @@ export function StudentGradebookPage() {
         </div>
       </div>
 
-      <Card surface="pro" className="overflow-x-auto">
+      <Card surface="pro" className="overflow-hidden">
         <div className="border-b border-surface-border px-5 py-3.5">
           <h2 className="text-sm font-bold text-ink-primary">Active Cycle Submitted Attempts</h2>
         </div>
-        <table className="w-full text-left text-sm">
+        <div className="sc-table-scroll">
+          <table className="w-full min-w-[640px] text-left text-sm">
           <thead className="border-b border-surface-border bg-surface-subtle/60 text-xs font-bold uppercase text-ink-muted">
             <tr>
               <th className="px-4 py-3">Assessment</th>
@@ -760,7 +763,8 @@ export function StudentGradebookPage() {
               );
             })}
           </tbody>
-        </table>
+          </table>
+        </div>
       </Card>
 
       <Card surface="pro" className="p-5">

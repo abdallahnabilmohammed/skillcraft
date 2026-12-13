@@ -3,6 +3,7 @@ import axios from 'axios';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './auth/AuthContext';
+import { ThemeProvider } from './theme/ThemeContext';
 import { ToastProvider } from './components/ui/ToastContext';
 import { PortalLayout, PublicLayout } from './components/layout/AppShells';
 import { LinkButton, Spinner } from './components/ui/Primitives';
@@ -126,66 +127,68 @@ function NotFoundPage() {
 
 export function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <AuthProvider>
-          <BrowserRouter>
-            <ScrollToTop />
-            <Suspense fallback={<Spinner label="Loading portal..." />}>
-              <Routes>
-                {/* Public & Auth Routes */}
-                <Route element={<PublicLayout />}>
-                  <Route path="/" element={<LandingPage />} />
-                  <Route path="/explore" element={<ExplorePage />} />
-                  <Route path="/courses/:courseId" element={<CourseDetailPage />} />
-                  <Route path="/login" element={<LoginPage />} />
-                  <Route path="/register" element={<RegisterPage key="student" role="STUDENT" />} />
-                  <Route path="/register/instructor" element={<RegisterPage key="instructor" role="INSTRUCTOR" />} />
-                  <Route path="/verify-email" element={<VerifyEmailPage />} />
-                  <Route path="/verify-email-change" element={<VerifyEmailChangePage />} />
-                  <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-                  <Route path="/reset-password" element={<ResetPasswordPage />} />
-                  <Route path="*" element={<NotFoundPage />} />
-                </Route>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <AuthProvider>
+            <BrowserRouter>
+              <ScrollToTop />
+              <Suspense fallback={<Spinner label="Loading portal..." />}>
+                <Routes>
+                  {/* Public & Auth Routes */}
+                  <Route element={<PublicLayout />}>
+                    <Route path="/" element={<LandingPage />} />
+                    <Route path="/explore" element={<ExplorePage />} />
+                    <Route path="/courses/:courseId" element={<CourseDetailPage />} />
+                    <Route path="/login" element={<LoginPage />} />
+                    <Route path="/register" element={<RegisterPage key="student" role="STUDENT" />} />
+                    <Route path="/register/instructor" element={<RegisterPage key="instructor" role="INSTRUCTOR" />} />
+                    <Route path="/verify-email" element={<VerifyEmailPage />} />
+                    <Route path="/verify-email-change" element={<VerifyEmailChangePage />} />
+                    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                    <Route path="/reset-password" element={<ResetPasswordPage />} />
+                    <Route path="*" element={<NotFoundPage />} />
+                  </Route>
 
-                {/* Student Portal */}
-                <Route element={<PortalLayout role="STUDENT" />}>
-                  <Route path="/student" element={<StudentDashboardPage />} />
-                  <Route path="/student/adventures" element={<MyAdventuresPage />} />
-                  <Route path="/student/completed" element={<CompletedAdventuresPage />} />
-                  <Route path="/student/favorites" element={<FavoritesPage />} />
-                  <Route path="/student/notifications" element={<NotificationsPage />} />
-                  <Route path="/student/profile" element={<ProfileSettingsPage />} />
-                  <Route path="/learn/:courseId" element={<ClassroomPage />} />
-                  <Route path="/learn/:courseId/final-boss" element={<FinalBossArenaPage />} />
-                </Route>
+                  {/* Student Portal */}
+                  <Route element={<PortalLayout role="STUDENT" />}>
+                    <Route path="/student" element={<StudentDashboardPage />} />
+                    <Route path="/student/adventures" element={<MyAdventuresPage />} />
+                    <Route path="/student/completed" element={<CompletedAdventuresPage />} />
+                    <Route path="/student/favorites" element={<FavoritesPage />} />
+                    <Route path="/student/notifications" element={<NotificationsPage />} />
+                    <Route path="/student/profile" element={<ProfileSettingsPage />} />
+                    <Route path="/learn/:courseId" element={<ClassroomPage />} />
+                    <Route path="/learn/:courseId/final-boss" element={<FinalBossArenaPage />} />
+                  </Route>
 
-                {/* Instructor Portal */}
-                <Route element={<PortalLayout role="INSTRUCTOR" />}>
-                  <Route path="/instructor" element={<InstructorDashboardPage />} />
-                  <Route path="/instructor/status" element={<InstructorStatusPage />} />
-                  <Route path="/instructor/courses" element={<InstructorCoursesPage />} />
-                  <Route path="/instructor/courses/:courseId/versions/:versionId" element={<CourseBuilderPage />} />
-                  <Route path="/instructor/courses/:courseId/students" element={<InstructorCourseRosterPage />} />
-                  <Route path="/instructor/courses/:courseId/enrollments/:enrollmentId/grades" element={<StudentGradebookPage />} />
-                  <Route path="/instructor/enrollment-requests" element={<InstructorEnrollmentRequestsPage />} />
-                  <Route path="/instructor/notifications" element={<NotificationsPage />} />
-                  <Route path="/instructor/profile" element={<ProfileSettingsPage />} />
-                </Route>
+                  {/* Instructor Portal */}
+                  <Route element={<PortalLayout role="INSTRUCTOR" />}>
+                    <Route path="/instructor" element={<InstructorDashboardPage />} />
+                    <Route path="/instructor/status" element={<InstructorStatusPage />} />
+                    <Route path="/instructor/courses" element={<InstructorCoursesPage />} />
+                    <Route path="/instructor/courses/:courseId/versions/:versionId" element={<CourseBuilderPage />} />
+                    <Route path="/instructor/courses/:courseId/students" element={<InstructorCourseRosterPage />} />
+                    <Route path="/instructor/courses/:courseId/enrollments/:enrollmentId/grades" element={<StudentGradebookPage />} />
+                    <Route path="/instructor/enrollment-requests" element={<InstructorEnrollmentRequestsPage />} />
+                    <Route path="/instructor/notifications" element={<NotificationsPage />} />
+                    <Route path="/instructor/profile" element={<ProfileSettingsPage />} />
+                  </Route>
 
-                {/* Admin Portal */}
-                <Route element={<PortalLayout role="ADMIN" />}>
-                  <Route path="/admin" element={<AdminDashboardPage />} />
-                  <Route path="/admin/instructor-approvals" element={<AdminInstructorApprovalsPage />} />
-                  <Route path="/admin/course-approvals" element={<AdminCourseApprovalsPage />} />
-                  <Route path="/admin/users" element={<AdminUsersPage />} />
-                </Route>
-              </Routes>
-            </Suspense>
-          </BrowserRouter>
-        </AuthProvider>
-      </ToastProvider>
-    </QueryClientProvider>
+                  {/* Admin Portal */}
+                  <Route element={<PortalLayout role="ADMIN" />}>
+                    <Route path="/admin" element={<AdminDashboardPage />} />
+                    <Route path="/admin/instructor-approvals" element={<AdminInstructorApprovalsPage />} />
+                    <Route path="/admin/course-approvals" element={<AdminCourseApprovalsPage />} />
+                    <Route path="/admin/users" element={<AdminUsersPage />} />
+                  </Route>
+                </Routes>
+              </Suspense>
+            </BrowserRouter>
+          </AuthProvider>
+        </ToastProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }
 

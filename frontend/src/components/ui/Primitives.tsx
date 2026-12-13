@@ -9,18 +9,18 @@ const BUTTON_BASE =
   'inline-flex items-center justify-center gap-2 font-semibold rounded-xl transition-all duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:opacity-55 disabled:cursor-not-allowed';
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-magic-gradient text-white shadow-sm hover:brightness-108 active:scale-[0.99]',
-  gold: 'bg-gold-gradient text-indigo-950 font-bold shadow-sm hover:brightness-105 active:scale-[0.99]',
-  secondary: 'bg-white text-indigo-900 border border-surface-border-strong hover:bg-violet-50 hover:border-violet-400',
-  ghost: 'bg-transparent text-ink-secondary hover:bg-violet-50 hover:text-indigo-900',
-  danger: 'bg-danger-600 text-white hover:bg-danger-500',
-  'dark-glass': 'bg-white/12 text-white border border-white/20 hover:bg-white/20 backdrop-blur-md',
+  primary: 'sc-btn-primary bg-magic-gradient text-white shadow-sm hover:brightness-108 active:scale-[0.99]',
+  gold: 'sc-btn-gold bg-gold-gradient text-indigo-950 font-bold shadow-sm hover:brightness-105 active:scale-[0.99]',
+  secondary: 'sc-btn-secondary bg-white text-indigo-900 border border-surface-border-strong hover:bg-violet-50 hover:border-violet-400',
+  ghost: 'sc-btn-ghost bg-transparent text-ink-secondary hover:bg-violet-50 hover:text-indigo-900',
+  danger: 'sc-btn-danger bg-danger-600 text-white hover:bg-danger-500',
+  'dark-glass': 'sc-btn-dark-glass bg-white/12 text-white border border-white/20 hover:bg-white/20 backdrop-blur-md',
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  sm: 'px-3 py-1.5 text-xs',
-  md: 'px-4 py-2.5 text-sm',
-  lg: 'px-6 py-3 text-base',
+  sm: 'sc-btn-sm px-3 py-1.5 text-xs',
+  md: 'sc-btn-md px-4 py-2.5 text-sm',
+  lg: 'sc-btn-lg px-6 py-3 text-base',
 };
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -83,8 +83,8 @@ export function Card({ children, className = '', surface = 'light' }: CardProps)
     surface === 'dark'
       ? 'glass-dark text-white rounded-2xl shadow-lg'
       : surface === 'pro'
-      ? 'bg-surface-card border border-surface-border rounded-2xl shadow-xs'
-      : 'bg-surface-card border border-surface-border rounded-2xl shadow-[var(--shadow-soft)]';
+      ? 'sc-card bg-surface-card border border-surface-border rounded-2xl shadow-xs'
+      : 'sc-card bg-surface-card border border-surface-border rounded-2xl shadow-[var(--shadow-soft)]';
   return <div className={`${styles} ${className}`}>{children}</div>;
 }
 
@@ -163,7 +163,7 @@ export function Modal({
         className={`relative w-full ${maxWidth} max-h-[90vh] overflow-y-auto rounded-2xl border p-6 shadow-2xl ${
           dark
             ? 'border-violet-400/30 bg-indigo-900 text-white'
-            : 'border-surface-border bg-white text-ink-primary'
+            : 'sc-modal-light border-surface-border bg-white text-ink-primary'
         }`}
       >
         <div className="mb-4 flex items-center justify-between gap-4">
@@ -173,7 +173,7 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 opacity-70 hover:bg-violet-500/15 hover:opacity-100 cursor-pointer"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-1.5 opacity-70 hover:bg-violet-500/15 hover:opacity-100 cursor-pointer md:min-h-0 md:min-w-0"
             aria-label="Close modal"
           >
             <X className="h-5 w-5" />
@@ -206,7 +206,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-surface-border-strong bg-white/80 px-6 py-14 text-center">
+    <div className="sc-empty-state flex flex-col items-center justify-center rounded-2xl border border-dashed border-surface-border-strong bg-white/80 px-6 py-14 text-center">
       <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-purple-800">
         {icon}
       </div>
@@ -221,17 +221,31 @@ export function FormField({
   label,
   hint,
   error,
+  icon,
   children,
 }: {
   label: string;
   hint?: string;
   error?: string;
+  icon?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <label className="block space-y-1.5">
       <span className="block text-sm font-semibold text-ink-primary">{label}</span>
-      {children}
+      {icon ? (
+        <div className="relative">
+          <span
+            aria-hidden="true"
+            className="sc-input-icon pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center justify-center text-ink-muted"
+          >
+            {icon}
+          </span>
+          {children}
+        </div>
+      ) : (
+        children
+      )}
       {hint && !error && <span className="block text-xs text-ink-muted">{hint}</span>}
       {error && <span className="block text-xs font-medium text-danger-600">{error}</span>}
     </label>
@@ -255,7 +269,7 @@ export function QueryErrorState({
   return (
     <div
       role="alert"
-      className="flex flex-col items-center justify-center rounded-2xl border border-danger-500/35 bg-danger-100/50 px-6 py-12 text-center"
+      className="sc-error-state flex flex-col items-center justify-center rounded-2xl border border-danger-500/35 bg-danger-100/50 px-6 py-12 text-center"
     >
       <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-danger-100 text-danger-600">
         <AlertTriangle className="h-6 w-6" />

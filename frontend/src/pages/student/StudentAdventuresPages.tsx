@@ -87,12 +87,12 @@ export function MyAdventuresPage() {
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-surface-border bg-white p-1">
+        <div className="sc-segmented-track inline-flex rounded-xl border border-surface-border bg-white p-1">
           <button
             type="button"
             onClick={() => setTab('active')}
-            className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition cursor-pointer ${
-              tab === 'active' ? 'bg-magic-gradient text-white' : 'text-ink-secondary hover:bg-violet-50'
+            className={`sc-segmented-tab rounded-lg px-4 py-1.5 text-sm font-semibold transition cursor-pointer ${
+              tab === 'active' ? 'sc-segmented-tab-active bg-magic-gradient text-white' : 'text-ink-secondary hover:bg-violet-50'
             }`}
           >
             Active ({active?.totalElements ?? 0})
@@ -100,8 +100,8 @@ export function MyAdventuresPage() {
           <button
             type="button"
             onClick={() => setTab('requests')}
-            className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition cursor-pointer ${
-              tab === 'requests' ? 'bg-magic-gradient text-white' : 'text-ink-secondary hover:bg-violet-50'
+            className={`sc-segmented-tab rounded-lg px-4 py-1.5 text-sm font-semibold transition cursor-pointer ${
+              tab === 'requests' ? 'sc-segmented-tab-active bg-magic-gradient text-white' : 'text-ink-secondary hover:bg-violet-50'
             }`}
           >
             Requests ({requests?.totalElements ?? 0})
@@ -415,7 +415,7 @@ export function FavoritesPage() {
         />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {data.content.map((course) => (
               <CourseCard
                 key={course.courseId}

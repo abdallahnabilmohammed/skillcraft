@@ -133,7 +133,7 @@ export function StudentDashboardPage() {
               All Completed <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {completed.content.map((c) => (
               <Card key={c.enrollmentId} className="flex items-center gap-4 border-gold-400/40 p-4">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gold-100 text-gold-600">

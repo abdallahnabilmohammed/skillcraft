@@ -38,7 +38,7 @@ export function AdminDashboardPage() {
         <p className="mt-1 text-sm text-ink-muted">Platform governance, approval queues, and account administration.</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         <Card surface="pro" className="p-6">
           <div className="flex items-center justify-between">
             <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">Total Students</p>
@@ -407,8 +407,9 @@ export function AdminUsersPage() {
           onRetry={() => refetch()}
         />
       ) : (
-        <Card surface="pro" className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+        <Card surface="pro" className="overflow-hidden">
+          <div className="sc-table-scroll">
+            <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="border-b border-surface-border bg-surface-subtle/60 text-xs font-bold uppercase text-ink-muted">
               <tr>
                 <th className="px-4 py-3">User</th>
@@ -458,7 +459,8 @@ export function AdminUsersPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
           {data && (
             <div className="p-4">
               <Pagination page={data.page} totalPages={data.totalPages} onPageChange={setPage} />

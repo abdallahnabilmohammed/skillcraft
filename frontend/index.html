@@ -8,9 +8,20 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Audiowide&family=Manrope:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Audiowide&family=Baloo+2:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Press+Start+2P&family=Rajdhani:wght@600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('skillcraft-theme');
+          var theme = saved === 'adventure' || saved === 'classic' ? saved : 'classic';
+          document.documentElement.dataset.theme = theme;
+        } catch (e) {
+          document.documentElement.dataset.theme = 'classic';
+        }
+      })();
+    </script>
   </head>
   <body class="bg-surface-canvas text-ink-primary antialiased selection:bg-violet-500/20 selection:text-indigo-900">
     <div id="root"></div>

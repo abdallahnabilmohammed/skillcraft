@@ -77,13 +77,13 @@ export function ExplorePage() {
   return (
     <div>
       {/* === DARK FANTASY EXPLORE HEADER === */}
-      <section className="bg-dark-fantasy py-12 text-white">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section className="sc-section-pad bg-dark-fantasy text-white">
+        <div className="mx-auto max-w-7xl">
           <div className="max-w-2xl">
             <p className="inline-flex items-center gap-1.5 font-numeric text-xs font-bold uppercase tracking-widest text-gold-300">
               <Compass className="h-4 w-4" /> Explore Adventures
             </p>
-            <h1 className="mt-2 font-display text-3xl sm:text-4xl">Find Your Next Quest</h1>
+            <h1 className="mt-2 font-display">Find Your Next Quest</h1>
             <p className="mt-2 text-sm text-white/80">
               Search verified courses by title, topic, or instructor and filter across SkillCraft&apos;s 10 realms.
             </p>
@@ -91,7 +91,7 @@ export function ExplorePage() {
 
           <div className="mt-6 grid grid-cols-1 gap-3 rounded-2xl glass-dark p-4 md:grid-cols-12">
             <div className="relative md:col-span-5">
-              <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-white/60" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-white/60" />
               <input
                 type="search"
                 value={q}
@@ -100,7 +100,7 @@ export function ExplorePage() {
                   setPage(0);
                 }}
                 placeholder="Search courses or instructors..."
-                className="w-full rounded-xl border border-white/20 bg-indigo-950/60 py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-white/50 focus:border-violet-400 focus:outline-none"
+                className="sc-dark-input w-full rounded-xl border border-white/20 bg-indigo-950/60 py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-white/50 focus:border-violet-400 focus:outline-none"
               />
             </div>
 
@@ -109,7 +109,7 @@ export function ExplorePage() {
                 value={categorySlug}
                 onChange={(e) => updateCategory(e.target.value)}
                 aria-label="Filter by category"
-                className="w-full rounded-xl border border-white/20 bg-indigo-950/80 px-3.5 py-2.5 text-sm text-white focus:border-violet-400 focus:outline-none"
+                className="sc-dark-input w-full rounded-xl border border-white/20 bg-indigo-950/80 px-3.5 py-2.5 text-sm text-white focus:border-violet-400 focus:outline-none"
               >
                 <option value="">All 10 Categories</option>
                 {categories.map((c) => (
@@ -128,7 +128,7 @@ export function ExplorePage() {
                   setPage(0);
                 }}
                 aria-label="Filter by difficulty"
-                className="w-full whitespace-nowrap rounded-xl border border-white/20 bg-indigo-950/80 px-3 py-2.5 text-sm text-white focus:border-violet-400 focus:outline-none"
+                className="sc-dark-input w-full whitespace-nowrap rounded-xl border border-white/20 bg-indigo-950/80 px-3 py-2.5 text-sm text-white focus:border-violet-400 focus:outline-none"
               >
                 <option value="">All Levels</option>
                 {[1, 2, 3, 4, 5].map((lv) => (
@@ -147,7 +147,7 @@ export function ExplorePage() {
                   setPage(0);
                 }}
                 aria-label="Sort courses"
-                className="w-full rounded-xl border border-white/20 bg-indigo-950/80 px-3.5 py-2.5 text-sm text-white focus:border-violet-400 focus:outline-none"
+                className="sc-dark-input w-full rounded-xl border border-white/20 bg-indigo-950/80 px-3.5 py-2.5 text-sm text-white focus:border-violet-400 focus:outline-none"
               >
                 <option value="newest">Newest</option>
                 <option value="rating">Top Rated</option>
@@ -160,7 +160,7 @@ export function ExplorePage() {
       </section>
 
       {/* === LIGHT FANTASY RESULTS GRID === */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <section className="sc-section-pad mx-auto max-w-7xl">
         <div className="mb-6 flex items-center justify-between text-sm text-ink-muted">
           <span className="inline-flex items-center gap-2 font-medium">
             <SlidersHorizontal className="h-4 w-4 text-violet-500" />
@@ -186,7 +186,7 @@ export function ExplorePage() {
           />
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {data.content.map((course) => (
                 <CourseCard
                   key={course.courseId}

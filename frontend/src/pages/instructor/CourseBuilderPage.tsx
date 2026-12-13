@@ -642,14 +642,14 @@ export function CourseBuilderPage() {
         </div>
 
         {editable && (
-          <div className="flex flex-wrap items-end gap-3 rounded-xl bg-surface-canvas p-4">
+          <div className="flex flex-col items-stretch gap-3 rounded-xl bg-surface-canvas p-4 md:flex-row md:flex-wrap md:items-end">
             <FormField label="Questions per Model">
               <input
                 type="number"
                 min={1}
                 value={bossQPerModel}
                 onChange={(e) => setBossQDraft(Number(e.target.value))}
-                className="w-32 rounded-xl border border-surface-border-strong bg-white px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-surface-border-strong bg-white px-3 py-2 text-sm md:w-32"
               />
             </FormField>
             <FormField label="Passing %">
@@ -659,16 +659,16 @@ export function CourseBuilderPage() {
                 max={100}
                 value={bossPassPct}
                 onChange={(e) => setBossPassDraft(Number(e.target.value))}
-                className="w-32 rounded-xl border border-surface-border-strong bg-white px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-surface-border-strong bg-white px-3 py-2 text-sm md:w-32"
               />
             </FormField>
-            <Button size="sm" loading={bossConfigMutation.isPending} onClick={handleSaveBossConfig}>
+            <Button size="sm" className="w-full md:w-auto" loading={bossConfigMutation.isPending} onClick={handleSaveBossConfig}>
               Save Config
             </Button>
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3].map((slot) => {
             const m = version.finalBossModels.find((x) => x.modelSlot === slot);
             const configured = m?.questions.length ?? 0;
