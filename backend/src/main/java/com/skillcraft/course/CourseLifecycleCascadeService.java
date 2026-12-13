@@ -35,7 +35,7 @@ public class CourseLifecycleCascadeService {
                 SELECT id, student_id
                   FROM dbo.enrollments
                  WHERE course_id = ?
-                   AND status = N'PENDING'
+                   AND status = 'PENDING'
                 """,
                 (rs, rowNum) -> new PendingEnrollmentRow(rs.getLong("id"), rs.getLong("student_id")),
                 courseId
@@ -46,11 +46,11 @@ public class CourseLifecycleCascadeService {
             int updated = jdbcTemplate.update(
                     """
                     UPDATE dbo.enrollments
-                       SET status = N'REJECTED',
+                       SET status = 'REJECTED',
                            updated_at = ?,
                            version = version + 1
                      WHERE id = ?
-                       AND status = N'PENDING'
+                       AND status = 'PENDING'
                     """,
                     utcNow,
                     row.enrollmentId()
@@ -62,7 +62,7 @@ public class CourseLifecycleCascadeService {
                         """
                         INSERT INTO dbo.enrollment_request_history (
                             enrollment_id, event_type, actor_user_id, notes, created_at
-                        ) VALUES (?, N'AUTO_REJECTED_COURSE_UNPUBLISHED', ?, ?, ?)
+                        ) VALUES (?, 'AUTO_REJECTED_COURSE_UNPUBLISHED', ?, ?, ?)
                         """,
                         row.enrollmentId(),
                         instructorUserId,
@@ -81,13 +81,14 @@ public class CourseLifecycleCascadeService {
                             reference_entity_id,
                             is_read,
                             created_at
-                        ) VALUES (?, N'ENROLLMENT_REJECTED', ?, ?, N'ENROLLMENT', ?, 0, ?)
+                        ) VALUES (?, 'ENROLLMENT_REJECTED', ?, ?, 'ENROLLMENT', ?, ?, ?)
                         """,
                         row.studentId(),
                         "Enrollment Request Rejected",
                         "Your pending enrollment request for '" + courseName
                                 + "' was automatically rejected because the course was unpublished.",
                         row.enrollmentId(),
+                        Boolean.FALSE,
                         utcNow
                 );
             }
@@ -120,16 +121,17 @@ public class CourseLifecycleCascadeService {
                        END,
                        final_boss_unlocked = CASE
                            WHEN current_course_xp >= ? THEN final_boss_unlocked
-                           ELSE 0
+                           ELSE ?
                        END,
                        updated_at = ?,
                        version = version + 1
                  WHERE course_id = ?
-                   AND status = N'IN_PROGRESS'
+                   AND status = 'IN_PROGRESS'
                 """,
                 newTotalRequiredLessonXp,
                 newTotalRequiredLessonXp,
                 newTotalRequiredLessonXp,
+                Boolean.FALSE,
                 utcNow,
                 courseId
         );
@@ -140,7 +142,7 @@ public class CourseLifecycleCascadeService {
                 SELECT student_id
                   FROM dbo.enrollments
                  WHERE course_id = ?
-                   AND status IN (N'NOT_STARTED', N'IN_PROGRESS')
+                   AND status IN ('NOT_STARTED', 'IN_PROGRESS')
                 """,
                 Long.class,
                 courseId
@@ -158,13 +160,14 @@ public class CourseLifecycleCascadeService {
                         reference_entity_id,
                         is_read,
                         created_at
-                    ) VALUES (?, N'COURSE_CONTENT_UPDATED', ?, ?, N'COURSE', ?, 0, ?)
+                    ) VALUES (?, 'COURSE_CONTENT_UPDATED', ?, ?, 'COURSE', ?, ?, ?)
                     """,
                     studentId,
                     "Course Content Updated",
                     "New content has been published for '" + courseName
                             + "'. Your existing XP and progress have been preserved.",
                     courseId,
+                    Boolean.FALSE,
                     utcNow
             );
         }

@@ -69,7 +69,7 @@ public class AdminUserService {
         long totalStudents = userRepository.countByRole(UserRole.STUDENT);
         long totalInstructors = userRepository.countByRole(UserRole.INSTRUCTOR);
         Long publishedCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM dbo.courses WHERE publication_status = N'PUBLISHED'",
+                "SELECT COUNT(*) FROM dbo.courses WHERE publication_status = 'PUBLISHED'",
                 Long.class
         );
         return new AdminStatsResponse(

@@ -31,12 +31,12 @@ public class InstructorDeactivationCascadeService {
         jdbcTemplate.update(
                 """
                 UPDATE dbo.courses
-                   SET publication_status = N'UNPUBLISHED',
+                   SET publication_status = 'UNPUBLISHED',
                        unpublished_at = ?,
                        updated_at = ?,
                        version = version + 1
                  WHERE instructor_id = ?
-                   AND publication_status = N'PUBLISHED'
+                   AND publication_status = 'PUBLISHED'
                 """,
                 utcNow,
                 utcNow,
@@ -50,7 +50,7 @@ public class InstructorDeactivationCascadeService {
                   FROM dbo.enrollments e
                   INNER JOIN dbo.courses c ON c.id = e.course_id
                  WHERE c.instructor_id = ?
-                   AND e.status = N'PENDING'
+                   AND e.status = 'PENDING'
                 """,
                 (rs, rowNum) -> new PendingEnrollmentRow(
                         rs.getLong("id"),
@@ -64,11 +64,11 @@ public class InstructorDeactivationCascadeService {
             int updated = jdbcTemplate.update(
                     """
                     UPDATE dbo.enrollments
-                       SET status = N'REJECTED',
+                       SET status = 'REJECTED',
                            updated_at = ?,
                            version = version + 1
                      WHERE id = ?
-                       AND status = N'PENDING'
+                       AND status = 'PENDING'
                     """,
                     utcNow,
                     pending.enrollmentId()
@@ -79,7 +79,7 @@ public class InstructorDeactivationCascadeService {
                         """
                         INSERT INTO dbo.enrollment_request_history (
                             enrollment_id, event_type, actor_user_id, notes, created_at
-                        ) VALUES (?, N'AUTO_REJECTED_INSTRUCTOR_DEACTIVATED', ?, ?, ?)
+                        ) VALUES (?, 'AUTO_REJECTED_INSTRUCTOR_DEACTIVATED', ?, ?, ?)
                         """,
                         pending.enrollmentId(),
                         adminActorId,
@@ -98,12 +98,13 @@ public class InstructorDeactivationCascadeService {
                             reference_entity_id,
                             is_read,
                             created_at
-                        ) VALUES (?, N'ENROLLMENT_REJECTED', ?, ?, N'ENROLLMENT', ?, 0, ?)
+                        ) VALUES (?, 'ENROLLMENT_REJECTED', ?, ?, 'ENROLLMENT', ?, ?, ?)
                         """,
                         pending.studentId(),
                         "Enrollment Request Rejected",
                         "Your pending enrollment request was automatically rejected because the course is no longer available.",
                         pending.enrollmentId(),
+                        Boolean.FALSE,
                         utcNow
                 );
             }

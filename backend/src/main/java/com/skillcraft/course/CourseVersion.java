@@ -41,7 +41,7 @@ public class CourseVersion {
     private String name;
 
     @JdbcTypeCode(SqlTypes.LONGNVARCHAR)
-    @Column(name = "description", nullable = false, columnDefinition = "NVARCHAR(MAX)")
+    @Column(name = "description", nullable = false)
     private String description;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

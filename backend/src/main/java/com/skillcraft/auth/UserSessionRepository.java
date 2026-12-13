@@ -1,10 +1,12 @@
 package com.skillcraft.auth;
 
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,8 +17,9 @@ public interface UserSessionRepository extends JpaRepository<UserSession, UUID> 
     @EntityGraph(attributePaths = {"user"})
     Optional<UserSession> findWithUserById(UUID id);
 
-    @Query(value = "SELECT 1 FROM dbo.user_sessions WITH (UPDLOCK, ROWLOCK) WHERE id = :sessionId", nativeQuery = true)
-    Integer lockSessionRow(@Param("sessionId") UUID sessionId);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM UserSession s WHERE s.id = :sessionId")
+    Optional<UserSession> lockSessionRow(@Param("sessionId") UUID sessionId);
 
     @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)

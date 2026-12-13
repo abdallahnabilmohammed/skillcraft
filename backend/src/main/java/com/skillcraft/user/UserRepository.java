@@ -23,9 +23,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query(value = """
             UPDATE dbo.users
                SET failed_login_attempts = CASE
-                       WHEN locked_until IS NOT NULL AND locked_until <= :utcNow THEN CAST(1 AS TINYINT)
-                       WHEN failed_login_attempts + 1 >= :maxAttempts THEN CAST(:maxAttempts AS TINYINT)
-                       ELSE CAST(failed_login_attempts + 1 AS TINYINT)
+                       WHEN locked_until IS NOT NULL AND locked_until <= :utcNow THEN 1
+                       WHEN failed_login_attempts + 1 >= :maxAttempts THEN :maxAttempts
+                       ELSE failed_login_attempts + 1
                    END,
                    locked_until = CASE
                        WHEN locked_until IS NOT NULL AND locked_until <= :utcNow THEN NULL
@@ -47,7 +47,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Modifying(clearAutomatically = false, flushAutomatically = true)
     @Query(value = """
             UPDATE dbo.users
-               SET failed_login_attempts = CAST(0 AS TINYINT),
+               SET failed_login_attempts = 0,
                    locked_until = NULL,
                    version = version + 1,
                    updated_at = :utcNow

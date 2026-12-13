@@ -27,11 +27,11 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
             @Param("utcNow") Instant utcNow
     );
 
-    @Query(value = """
-            SELECT CASE WHEN used_at IS NOT NULL THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END
-              FROM dbo.refresh_tokens
-             WHERE id = :tokenId
-            """, nativeQuery = true)
+    @Query("""
+            SELECT CASE WHEN rt.usedAt IS NOT NULL THEN true ELSE false END
+              FROM RefreshToken rt
+             WHERE rt.id = :tokenId
+            """)
     Boolean isMarkedUsedInDb(@Param("tokenId") Long tokenId);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
