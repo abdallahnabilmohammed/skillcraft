@@ -74,6 +74,29 @@ public class SecurityConfig {
                                 "/api/v1/media/files/*"
                         ).permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/auth/verify-email/pending").permitAll()
+                        .requestMatchers("/api/**").authenticated()
+                        .requestMatchers(HttpMethod.GET,
+                                "/",
+                                "/index.html",
+                                "/favicon.ico",
+                                "/assets/**",
+                                "/explore",
+                                "/courses/*",
+                                "/login",
+                                "/register",
+                                "/register/instructor",
+                                "/verify-email",
+                                "/verify-email-change",
+                                "/forgot-password",
+                                "/reset-password",
+                                "/student",
+                                "/student/**",
+                                "/learn/**",
+                                "/instructor",
+                                "/instructor/**",
+                                "/admin",
+                                "/admin/**"
+                        ).permitAll()
                         .anyRequest().authenticated();
                 })
                 .addFilterBefore(jwtSessionAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
