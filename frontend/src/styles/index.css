@@ -50,7 +50,7 @@
   --color-warning-600: #B45309;
   --color-warning-100: #FEF3C7;
 
-  /* === Official SkillCraft Typography === */
+  /* === Official SkillCraft Typography (Locked Across All Themes) === */
   --font-display: "Audiowide", system-ui, sans-serif;
   --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
   --font-numeric: "Rajdhani", system-ui, sans-serif;
@@ -59,7 +59,7 @@
   --text-xs: 0.875rem;
   --text-xs--line-height: 1.4;
 
-  /* === Radii & Shadows === */
+  /* === Radii & Shadows (Radii Locked Across All Themes) === */
   --radius-card: 1rem;
   --radius-pill: 9999px;
   --shadow-soft: 0 8px 30px -12px rgba(36, 27, 115, 0.14);
@@ -68,7 +68,7 @@
   --shadow-gold: 0 0 20px rgba(243, 188, 84, 0.38);
 }
 
-/* === Learning Adventure Design Tokens === */
+/* === Learning Adventure Color Palette Variables & Fluid Layout Tokens === */
 :root {
   --bg-deep: #0A1C42;
   --bg-mid: #263C73;
@@ -84,7 +84,6 @@
   --text: #2B2233;
   --text-muted: #8A8390;
   --tab-track: #E7DAE3;
-  --font-brand: "Press Start 2P", monospace;
 
   /* === Fluid Typography & Section Spacing (clamp) === */
   --fluid-hero: clamp(2rem, 1.35rem + 2.5vw, 3.4rem);
@@ -200,6 +199,19 @@
   }
 }
 
+/* Auth / Login Card: full width on mobile, max-width 420px centered on desktop */
+.sc-auth-card {
+  width: 100%;
+  margin-inline: auto;
+  padding: clamp(1.5rem, 1.15rem + 1.2vw, 2rem);
+}
+
+@media (min-width: 768px) {
+  .sc-auth-card {
+    max-width: 420px;
+  }
+}
+
 /* === Reusable Fantasy Environment Utilities (Classic Default) === */
 .bg-dark-fantasy {
   background: radial-gradient(circle at 80% 15%, rgba(147, 97, 244, 0.32), transparent 48%),
@@ -226,14 +238,12 @@
 }
 
 /* ==========================================================================
-   LEARNING ADVENTURE THEME ([data-theme="adventure"])
-   Visual restyling only — all existing screens receive the same palette.
-   Orange (#DA7839 / #E88B50) is strictly reserved for main CTAs, links,
-   and active states. Dark text (#2B2233) on cream (#FDF3E7); white text on navy.
+   SECOND THEME ([data-theme="adventure"]) — COLOR-ONLY OVERRIDES
+   Strictly preserves 100% of Classic's typography, logo, wordmark, layout,
+   spacing, border widths, border radii, and element dimensions.
    ========================================================================== */
 
 :root[data-theme="adventure"] {
-  /* Remap all Tailwind palette tokens so no screen keeps the old palette */
   --color-indigo-950: var(--bg-deep);
   --color-indigo-900: var(--bg-mid);
   --color-indigo-800: var(--bg-blue);
@@ -241,7 +251,6 @@
   --color-purple-800: var(--bg-mid);
   --color-purple-700: var(--bg-blue);
 
-  /* Orange strictly for links & active text; glow-blue / cloud for structural tints */
   --color-violet-600: var(--primary);
   --color-violet-500: var(--glow-blue);
   --color-violet-400: #7DA2EE;
@@ -266,36 +275,25 @@
   --color-gold-300: var(--gold);
   --color-gold-100: var(--field);
 
-  /* Cream card & warm field surfaces */
   --color-surface-canvas: var(--field);
   --color-surface-subtle: var(--tab-track);
   --color-surface-card: var(--card);
   --color-surface-border: var(--field-border);
   --color-surface-border-strong: #D9CBD5;
 
-  /* Ink hierarchy on cream */
   --color-ink-primary: var(--text);
   --color-ink-secondary: #43394D;
   --color-ink-muted: var(--text-muted);
 
-  /* Rounded sans for headings & body; pixel font ONLY on brand/logo */
-  --font-display: "Baloo 2", "Nunito", system-ui, sans-serif;
-  --font-sans: "Baloo 2", "Nunito", system-ui, sans-serif;
-  --font-numeric: "Baloo 2", "Nunito", system-ui, sans-serif;
-
-  /* Radii & Adventure Glow Shadows */
-  --radius-card: 28px;
   --shadow-soft: 0 24px 60px rgba(10, 28, 66, 0.45), 0 0 32px rgba(72, 119, 225, 0.25);
   --shadow-card-hover: 0 28px 68px rgba(10, 28, 66, 0.55), 0 0 42px rgba(72, 119, 225, 0.38);
   --shadow-magic: 0 12px 28px rgba(218, 120, 57, 0.34);
   --shadow-gold: 0 12px 28px rgba(218, 120, 57, 0.32);
 }
 
-/* Global canvas & typography */
+/* Global canvas colors only */
 [data-theme="adventure"] body,
 [data-theme="adventure"] .sc-portal-shell {
-  font-family: var(--font-sans);
-  font-weight: 400;
   background:
     radial-gradient(circle at 80% 12%, rgba(72, 119, 225, 0.32), transparent 46%),
     radial-gradient(circle at 18% 84%, rgba(72, 119, 225, 0.22), transparent 48%),
@@ -304,31 +302,7 @@
   color: #FFFFFF;
 }
 
-[data-theme="adventure"] h1,
-[data-theme="adventure"] h2,
-[data-theme="adventure"] h3,
-[data-theme="adventure"] h4,
-[data-theme="adventure"] .font-display {
-  font-family: var(--font-sans);
-  font-weight: 700;
-}
-
-/* Brand/Logo ONLY: pixel/arcade font, uppercase (never below 14px) */
-.sc-brand-wordmark {
-  font-family: var(--font-brand);
-  font-size: clamp(0.875rem, 0.84rem + 0.2vw, 1rem);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  line-height: 1.2;
-}
-
-@media (max-width: 479.98px) {
-  .sc-brand-wordmark {
-    letter-spacing: 0;
-  }
-}
-
-/* Background utility overrides */
+/* Background utility color overrides */
 [data-theme="adventure"] .bg-dark-fantasy {
   background:
     radial-gradient(circle at 82% 16%, rgba(72, 119, 225, 0.34), transparent 48%),
@@ -347,11 +321,10 @@
 
 [data-theme="adventure"] .glass-dark {
   background: rgba(10, 28, 66, 0.55);
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
-/* Primary CTA / Active state gradient (135deg primary-light -> primary) */
+/* Primary CTA / Active state gradient colors */
 [data-theme="adventure"] .bg-magic-gradient,
 [data-theme="adventure"] .bg-gold-gradient {
   background: linear-gradient(135deg, var(--primary-light) 0%, var(--primary) 100%);
@@ -362,15 +335,12 @@
   background: linear-gradient(90deg, var(--glow-blue) 0%, var(--bg-blue) 55%, var(--gold) 100%);
 }
 
-/* Primary & Main CTA Buttons */
+/* Button colors only (no radius, border-width, height, or weight changes) */
 [data-theme="adventure"] .sc-btn-primary,
 [data-theme="adventure"] .sc-btn-gold {
   background: linear-gradient(135deg, var(--primary-light) 0%, var(--primary) 100%);
   color: #FFFFFF;
-  font-weight: 600;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 10px 24px rgba(10, 28, 66, 0.28);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22), 0 10px 24px rgba(10, 28, 66, 0.28);
 }
 
 [data-theme="adventure"] .sc-btn-primary:hover,
@@ -378,18 +348,10 @@
   filter: brightness(1.05);
 }
 
-[data-theme="adventure"] .sc-btn-lg,
-[data-theme="adventure"] .sc-auth-submit {
-  min-height: 48px;
-  height: 48px;
-  border-radius: 14px;
-}
-
 [data-theme="adventure"] .sc-btn-secondary {
   background-color: var(--field);
   color: var(--text);
-  border: 1px solid var(--field-border);
-  border-radius: 14px;
+  border-color: var(--field-border);
 }
 
 [data-theme="adventure"] .sc-btn-secondary:hover {
@@ -397,25 +359,16 @@
   border-color: var(--glow-blue);
 }
 
-[data-theme="adventure"] .sc-btn-ghost {
-  border-radius: 14px;
-}
-
-[data-theme="adventure"] .sc-btn-danger,
-[data-theme="adventure"] .sc-btn-dark-glass {
-  border-radius: 14px;
-}
-
-/* Cards: radius 28px, cream var(--card), deep shadow + white border + blue glow */
+/* Card & modal colors only (radii, borders, and padding remain identical to Classic) */
 [data-theme="adventure"] .sc-card,
 [data-theme="adventure"] .sc-course-card,
 [data-theme="adventure"] .sc-empty-state,
 [data-theme="adventure"] .sc-modal-light,
 [data-theme="adventure"] .sc-category-card,
-[data-theme="adventure"] .sc-classroom-panel {
-  border-radius: 28px;
+[data-theme="adventure"] .sc-classroom-panel,
+[data-theme="adventure"] .sc-auth-card {
   background-color: var(--card);
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-color: rgba(255, 255, 255, 0.55);
   box-shadow: 0 24px 60px rgba(10, 28, 66, 0.45), 0 0 32px rgba(72, 119, 225, 0.25);
   color: var(--text);
 }
@@ -427,46 +380,17 @@
 }
 
 [data-theme="adventure"] .sc-empty-state {
-  border-style: dashed;
   border-color: rgba(255, 255, 255, 0.65);
 }
 
 [data-theme="adventure"] .sc-error-state {
-  border-radius: 28px;
   background-color: var(--card);
-  border: 1px solid rgba(239, 68, 68, 0.4);
+  border-color: rgba(239, 68, 68, 0.4);
   box-shadow: 0 24px 60px rgba(10, 28, 66, 0.45), 0 0 28px rgba(72, 119, 225, 0.2);
   color: var(--text);
 }
 
-/* Auth / Login Card: full width on mobile, max-width 420px centered on desktop */
-.sc-auth-card {
-  width: 100%;
-  margin-inline: auto;
-  padding: clamp(1.5rem, 1.15rem + 1.2vw, 2rem);
-}
-
-@media (min-width: 768px) {
-  .sc-auth-card {
-    max-width: 420px;
-  }
-}
-
-[data-theme="adventure"] .sc-auth-card {
-  border-radius: 28px;
-  background-color: var(--card);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  box-shadow: 0 24px 60px rgba(10, 28, 66, 0.45), 0 0 36px rgba(72, 119, 225, 0.25);
-  color: var(--text);
-}
-
-@media (max-width: 479.98px) {
-  [data-theme="adventure"] .sc-auth-card {
-    padding: 24px;
-  }
-}
-
-/* Portal Top Header & Sidebar */
+/* Portal Top Header, Sidebar & Public Header/Footer colors only */
 [data-theme="adventure"] .sc-portal-header {
   background: rgba(10, 28, 66, 0.78);
   border-bottom-color: rgba(255, 255, 255, 0.14);
@@ -490,7 +414,7 @@
 
 [data-theme="adventure"] .sc-portal-sidebar {
   background: linear-gradient(180deg, #0A1C42 0%, #172B59 100%);
-  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.12);
 }
 
 [data-theme="adventure"] .sc-public-header {
@@ -505,10 +429,6 @@
 }
 
 /* Readable Contrast Hierarchy: White/Cloud text on Navy canvas outside cream cards */
-[data-theme="adventure"] main > :not(.sc-card):not(.sc-auth-card):not(.sc-course-card):not(.sc-empty-state):not(.sc-error-state) {
-  --sc-canvas-mode: 1;
-}
-
 [data-theme="adventure"] main h1.text-indigo-900,
 [data-theme="adventure"] main h2.text-indigo-900,
 [data-theme="adventure"] main h2.text-ink-primary,
@@ -535,7 +455,7 @@
   color: var(--gold);
 }
 
-/* Restore crisp dark text (#2B2233) & muted (#8A8390) inside every cream surface */
+/* Crisp dark text (#2B2233) & muted (#8A8390) inside every cream surface */
 [data-theme="adventure"] .sc-card h1,
 [data-theme="adventure"] .sc-card h2,
 [data-theme="adventure"] .sc-card h3,
@@ -586,10 +506,7 @@
 [data-theme="adventure"] .sc-auth-card a.text-purple-800,
 [data-theme="adventure"] .sc-auth-card button.text-violet-600,
 [data-theme="adventure"] .sc-modal-light a.text-violet-600,
-[data-theme="adventure"] .sc-classroom-panel a.text-violet-600 {
-  color: var(--primary);
-}
-
+[data-theme="adventure"] .sc-classroom-panel a.text-violet-600,
 [data-theme="adventure"] .sc-card p.text-violet-600 {
   color: var(--primary);
 }
@@ -605,22 +522,12 @@
   box-shadow: 0 18px 40px rgba(10, 28, 66, 0.45);
 }
 
-/* Inputs: height 48px, radius 14px, var(--field), 1px solid var(--field-border) */
+/* Inputs, Selects & Textareas: colors only (heights, radii, and borders match Classic) */
 [data-theme="adventure"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(.sc-dark-input),
-[data-theme="adventure"] select:not(.sc-dark-input) {
-  height: 48px;
-  min-height: 48px;
-  border-radius: 14px;
-  background-color: var(--field);
-  border: 1px solid var(--field-border);
-  color: var(--text);
-}
-
+[data-theme="adventure"] select:not(.sc-dark-input),
 [data-theme="adventure"] textarea:not(.sc-dark-input) {
-  min-height: 96px;
-  border-radius: 14px;
   background-color: var(--field);
-  border: 1px solid var(--field-border);
+  border-color: var(--field-border);
   color: var(--text);
 }
 
@@ -634,16 +541,12 @@
 [data-theme="adventure"] textarea:not(.sc-dark-input):focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(218, 120, 57, 0.18);
-  outline: none;
 }
 
-/* Dark-surface inputs (Explore filter bar) */
+/* Dark-surface inputs (Explore filter bar): colors only */
 [data-theme="adventure"] .sc-dark-input {
-  height: 48px;
-  min-height: 48px;
-  border-radius: 14px;
   background-color: rgba(10, 28, 66, 0.62);
-  border: 1px solid rgba(182, 185, 226, 0.28);
+  border-color: rgba(182, 185, 226, 0.28);
   color: #FFFFFF;
 }
 
@@ -656,30 +559,15 @@
   box-shadow: 0 0 0 3px rgba(72, 119, 225, 0.32);
 }
 
-/* Leading input icon: 18px in var(--text-muted) */
-[data-theme="adventure"] .sc-input-icon {
-  width: 18px;
-  height: 18px;
-  color: var(--text-muted);
-}
-
-[data-theme="adventure"] .sc-input-has-icon {
-  padding-left: 2.75rem;
-}
-
-/* Segmented Tabs: 999px track with var(--tab-track); active is white pill with soft shadow */
+/* Segmented Tabs: colors only (radii, padding, and font-weight match Classic) */
 [data-theme="adventure"] .sc-segmented-track {
-  border-radius: 999px;
   background-color: var(--tab-track);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  padding: 4px;
+  border-color: rgba(255, 255, 255, 0.35);
   box-shadow: 0 12px 28px rgba(10, 28, 66, 0.25);
 }
 
 [data-theme="adventure"] .sc-segmented-tab {
-  border-radius: 999px;
   color: var(--text);
-  font-weight: 600;
 }
 
 [data-theme="adventure"] .sc-segmented-tab:hover:not(:disabled):not(.sc-segmented-tab-active) {
@@ -687,45 +575,18 @@
 }
 
 [data-theme="adventure"] .sc-segmented-tab-active {
-  border-radius: 999px;
   background: #FFFFFF !important;
   color: var(--primary) !important;
   box-shadow: 0 4px 14px rgba(10, 28, 66, 0.16);
 }
 
-/* Checkboxes: 18px, radius 4px, checked background var(--primary) with white tick */
-[data-theme="adventure"] input[type="checkbox"] {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 18px;
-  height: 18px;
-  min-width: 18px;
-  min-height: 18px;
-  border-radius: 4px;
-  border: 1.5px solid var(--field-border);
-  background-color: var(--field);
-  cursor: pointer;
-  display: inline-grid;
-  place-content: center;
-  vertical-align: middle;
-  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+/* Checkboxes & Radios: native color tint only */
+[data-theme="adventure"] input[type="checkbox"],
+[data-theme="adventure"] input[type="radio"] {
+  accent-color: var(--primary);
 }
 
-[data-theme="adventure"] input[type="checkbox"]:checked {
-  background-color: var(--primary);
-  border-color: var(--primary);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none'%3E%3Cpath d='M2.5 7.2L5.6 10.3L11.5 3.8' stroke='%23FFFFFF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: 12px 12px;
-}
-
-[data-theme="adventure"] input[type="checkbox"]:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(72, 119, 225, 0.35);
-}
-
-/* Day/Night Theme Toggle Pill in Adventure mode */
+/* Day/Night Theme Toggle Pill in Adventure mode: colors only */
 [data-theme="adventure"] .sc-theme-toggle {
   background: rgba(10, 28, 66, 0.55);
   border-color: rgba(255, 255, 255, 0.22);
@@ -739,46 +600,12 @@
   color: #FFFFFF;
 }
 
-/* Footer Feature Chips: three equal chips on rgba(10,28,66,.55), radius 14px, gold icon, 13px 600 white title, 11px var(--cloud) caption */
-[data-theme="adventure"] .sc-feature-chips-grid {
-  background: transparent;
-  border: none;
-  backdrop-filter: none;
-  padding: 0;
-  gap: 12px;
-}
-
-[data-theme="adventure"] .sc-feature-chips-grid > .sc-feature-chip {
-  border-left: none !important;
-  padding: 12px 14px !important;
-}
-
-[data-theme="adventure"] .sc-feature-chip {
-  background: rgba(10, 28, 66, 0.55);
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(12px);
-}
-
+/* Hero 3-Pillar Gamification Bar: colors only (layout, borders, padding, and font sizes match Classic) */
 [data-theme="adventure"] .sc-feature-chip-icon {
-  background: rgba(250, 229, 138, 0.14);
+  background-color: rgba(250, 229, 138, 0.16);
   color: var(--gold);
-}
-
-[data-theme="adventure"] .sc-feature-chip-icon svg {
-  color: var(--gold);
-  fill: none;
-}
-
-[data-theme="adventure"] .sc-feature-chip-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: #FFFFFF;
-  line-height: 1.3;
 }
 
 [data-theme="adventure"] .sc-feature-chip-caption {
-  font-size: 14px;
   color: var(--cloud);
-  line-height: 1.35;
 }

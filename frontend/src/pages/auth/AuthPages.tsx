@@ -1,30 +1,14 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  CheckCircle2,
-  KeyRound,
-  Lock,
-  LogIn,
-  Mail,
-  Send,
-  Shield,
-  Sparkles,
-  Star,
-  Trophy,
-  User as UserIcon,
-} from 'lucide-react';
+import { CheckCircle2, Mail } from 'lucide-react';
 import { authApi } from '../../api/endpoints';
 import { extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
-import { useTheme } from '../../theme/ThemeContext';
 import { useToast } from '../../components/ui/ToastContext';
 import { SkillCraftLogo } from '../../components/brand/SkillCraftLogo';
 import { Button, FormField, inputClassName } from '../../components/ui/Primitives';
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
-  const { theme } = useTheme();
-  const isAdventure = theme === 'adventure';
-
   return (
     <div className="sc-section-pad relative flex min-h-[calc(100dvh-4rem)] flex-col items-center justify-center gap-6 bg-dark-fantasy">
       <div className="sc-auth-card w-full rounded-3xl border border-white/15 bg-white shadow-2xl md:max-w-[420px]">
@@ -35,46 +19,12 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle: str
         </div>
         {children}
       </div>
-
-      {isAdventure && (
-        <div className="sc-feature-chips-grid grid w-full grid-cols-1 gap-3 md:max-w-[420px] md:grid-cols-3">
-          <div className="sc-feature-chip flex items-center gap-2.5 sm:flex-col sm:items-start sm:gap-1.5">
-            <span className="sc-feature-chip-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
-              <Star className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="sc-feature-chip-title">Earn XP</p>
-              <p className="sc-feature-chip-caption">Every quest counts</p>
-            </div>
-          </div>
-          <div className="sc-feature-chip flex items-center gap-2.5 sm:flex-col sm:items-start sm:gap-1.5">
-            <span className="sc-feature-chip-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
-              <Trophy className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="sc-feature-chip-title">Level Up</p>
-              <p className="sc-feature-chip-caption">Climb levels 1–21</p>
-            </div>
-          </div>
-          <div className="sc-feature-chip flex items-center gap-2.5 sm:flex-col sm:items-start sm:gap-1.5">
-            <span className="sc-feature-chip-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
-              <Shield className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="sc-feature-chip-title">Final Boss</p>
-              <p className="sc-feature-chip-caption">Prove your mastery</p>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
 
 export function LoginPage() {
   const { login } = useAuth();
-  const { theme } = useTheme();
-  const isAdventure = theme === 'adventure';
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
@@ -102,8 +52,6 @@ export function LoginPage() {
     }
   };
 
-  const fieldInputClass = isAdventure ? `${inputClassName} sc-input-has-icon` : inputClassName;
-
   return (
     <AuthShell title="Welcome Back" subtitle="Sign in to continue your SkillCraft adventure.">
       <form onSubmit={onSubmit} className="space-y-4">
@@ -112,23 +60,23 @@ export function LoginPage() {
             {error}
           </div>
         )}
-        <FormField label="Email Address" icon={isAdventure ? <Mail className="h-[18px] w-[18px]" /> : undefined}>
+        <FormField label="Email Address">
           <input
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className={fieldInputClass}
+            className={inputClassName}
             placeholder="adventurer@example.com"
           />
         </FormField>
-        <FormField label="Password" icon={isAdventure ? <Lock className="h-[18px] w-[18px]" /> : undefined}>
+        <FormField label="Password">
           <input
             type="password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className={fieldInputClass}
+            className={inputClassName}
             placeholder="••••••••"
           />
         </FormField>
@@ -138,7 +86,6 @@ export function LoginPage() {
           </Link>
         </div>
         <Button type="submit" size="lg" className="sc-auth-submit w-full" loading={loading}>
-          {isAdventure && !loading && <LogIn className="h-4 w-4" />}
           Sign In
         </Button>
       </form>
@@ -161,8 +108,6 @@ export function LoginPage() {
 }
 
 export function RegisterPage({ role }: { role: 'STUDENT' | 'INSTRUCTOR' }) {
-  const { theme } = useTheme();
-  const isAdventure = theme === 'adventure';
   const { showToast } = useToast();
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -213,8 +158,6 @@ export function RegisterPage({ role }: { role: 'STUDENT' | 'INSTRUCTOR' }) {
     );
   }
 
-  const fieldInputClass = isAdventure ? `${inputClassName} sc-input-has-icon` : inputClassName;
-
   return (
     <AuthShell
       title={role === 'INSTRUCTOR' ? 'Become an Instructor' : 'Start Your Adventure'}
@@ -230,49 +173,48 @@ export function RegisterPage({ role }: { role: 'STUDENT' | 'INSTRUCTOR' }) {
             {error}
           </div>
         )}
-        <FormField label="Full Display Name" icon={isAdventure ? <UserIcon className="h-[18px] w-[18px]" /> : undefined}>
+        <FormField label="Full Display Name">
           <input
             type="text"
             required
             maxLength={120}
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
-            className={fieldInputClass}
+            className={inputClassName}
             placeholder="Alex Rivera"
           />
         </FormField>
-        <FormField label="Email Address" icon={isAdventure ? <Mail className="h-[18px] w-[18px]" /> : undefined}>
+        <FormField label="Email Address">
           <input
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className={fieldInputClass}
+            className={inputClassName}
             placeholder="alex@example.com"
           />
         </FormField>
-        <FormField label="Password" hint="8–72 UTF-8 bytes with uppercase, lowercase, number, and symbol" icon={isAdventure ? <Lock className="h-[18px] w-[18px]" /> : undefined}>
+        <FormField label="Password" hint="8–72 UTF-8 bytes with uppercase, lowercase, number, and symbol">
           <input
             type="password"
             required
             minLength={8}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className={fieldInputClass}
+            className={inputClassName}
           />
         </FormField>
-        <FormField label="Confirm Password" icon={isAdventure ? <Lock className="h-[18px] w-[18px]" /> : undefined}>
+        <FormField label="Confirm Password">
           <input
             type="password"
             required
             minLength={8}
             value={passwordConfirmation}
             onChange={(e) => setPasswordConfirmation(e.target.value)}
-            className={fieldInputClass}
+            className={inputClassName}
           />
         </FormField>
         <Button type="submit" variant={role === 'STUDENT' ? 'gold' : 'primary'} size="lg" className="sc-auth-submit w-full" loading={loading}>
-          {isAdventure && !loading && <Sparkles className="h-4 w-4" />}
           {role === 'INSTRUCTOR' ? 'Submit Instructor Application' : 'Create Account'}
         </Button>
       </form>
@@ -287,8 +229,6 @@ export function RegisterPage({ role }: { role: 'STUDENT' | 'INSTRUCTOR' }) {
 }
 
 export function VerifyEmailPage() {
-  const { theme } = useTheme();
-  const isAdventure = theme === 'adventure';
   const { showToast } = useToast();
   const [params] = useSearchParams();
   const [token, setToken] = useState(params.get('token') ?? '');
@@ -328,8 +268,6 @@ export function VerifyEmailPage() {
     }
   };
 
-  const fieldInputClass = isAdventure ? `${inputClassName} sc-input-has-icon` : inputClassName;
-
   return (
     <AuthShell title="Email Verification" subtitle="Paste the verification token from your email.">
       {verified ? (
@@ -348,18 +286,17 @@ export function VerifyEmailPage() {
                 {error}
               </div>
             )}
-            <FormField label="Verification Token" icon={isAdventure ? <KeyRound className="h-[18px] w-[18px]" /> : undefined}>
+            <FormField label="Verification Token">
               <input
                 type="text"
                 required
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
-                className={fieldInputClass}
+                className={inputClassName}
                 placeholder="Paste token..."
               />
             </FormField>
             <Button type="submit" className="sc-auth-submit w-full" loading={loading}>
-              {isAdventure && !loading && <CheckCircle2 className="h-4 w-4" />}
               Verify Email
             </Button>
           </form>
@@ -375,13 +312,13 @@ export function VerifyEmailPage() {
               </button>
             ) : (
               <form onSubmit={onResend} className="space-y-3 text-left">
-                <FormField label="Account Email" icon={isAdventure ? <Mail className="h-[18px] w-[18px]" /> : undefined}>
+                <FormField label="Account Email">
                   <input
                     type="email"
                     required
                     value={resendEmail}
                     onChange={(e) => setResendEmail(e.target.value)}
-                    className={fieldInputClass}
+                    className={inputClassName}
                     placeholder="you@example.com"
                   />
                 </FormField>
@@ -403,8 +340,6 @@ export function VerifyEmailPage() {
 }
 
 export function ForgotPasswordPage() {
-  const { theme } = useTheme();
-  const isAdventure = theme === 'adventure';
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -424,8 +359,6 @@ export function ForgotPasswordPage() {
     }
   };
 
-  const fieldInputClass = isAdventure ? `${inputClassName} sc-input-has-icon` : inputClassName;
-
   return (
     <AuthShell title="Password Recovery" subtitle="Request a 1-hour single-use password reset token.">
       {sent ? (
@@ -444,17 +377,16 @@ export function ForgotPasswordPage() {
               {error}
             </div>
           )}
-          <FormField label="Account Email" icon={isAdventure ? <Mail className="h-[18px] w-[18px]" /> : undefined}>
+          <FormField label="Account Email">
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className={fieldInputClass}
+              className={inputClassName}
             />
           </FormField>
           <Button type="submit" className="sc-auth-submit w-full" loading={loading}>
-            {isAdventure && !loading && <Send className="h-4 w-4" />}
             Send Reset Link
           </Button>
         </form>
@@ -465,8 +397,6 @@ export function ForgotPasswordPage() {
 
 export function ResetPasswordPage() {
   const { user, clearLocalSession } = useAuth();
-  const { theme } = useTheme();
-  const isAdventure = theme === 'adventure';
   const [params] = useSearchParams();
   const [token, setToken] = useState(params.get('token') ?? '');
   const [newPassword, setNewPassword] = useState('');
@@ -500,8 +430,6 @@ export function ResetPasswordPage() {
     }
   };
 
-  const fieldInputClass = isAdventure ? `${inputClassName} sc-input-has-icon` : inputClassName;
-
   return (
     <AuthShell title="Reset Password" subtitle="Choose a strong new password for your account.">
       {done ? (
@@ -519,17 +447,16 @@ export function ResetPasswordPage() {
               {error}
             </div>
           )}
-          <FormField label="Reset Token" icon={isAdventure ? <KeyRound className="h-[18px] w-[18px]" /> : undefined}>
-            <input type="text" required value={token} onChange={(e) => setToken(e.target.value)} className={fieldInputClass} />
+          <FormField label="Reset Token">
+            <input type="text" required value={token} onChange={(e) => setToken(e.target.value)} className={inputClassName} />
           </FormField>
-          <FormField label="New Password" hint="8–72 UTF-8 bytes with uppercase, lowercase, number, and symbol" icon={isAdventure ? <Lock className="h-[18px] w-[18px]" /> : undefined}>
-            <input type="password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className={fieldInputClass} />
+          <FormField label="New Password" hint="8–72 UTF-8 bytes with uppercase, lowercase, number, and symbol">
+            <input type="password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className={inputClassName} />
           </FormField>
-          <FormField label="Confirm New Password" icon={isAdventure ? <Lock className="h-[18px] w-[18px]" /> : undefined}>
-            <input type="password" required minLength={8} value={confirmNewPassword} onChange={(e) => setConfirmNewPassword(e.target.value)} className={fieldInputClass} />
+          <FormField label="Confirm New Password">
+            <input type="password" required minLength={8} value={confirmNewPassword} onChange={(e) => setConfirmNewPassword(e.target.value)} className={inputClassName} />
           </FormField>
           <Button type="submit" className="sc-auth-submit w-full" loading={loading}>
-            {isAdventure && !loading && <KeyRound className="h-4 w-4" />}
             Update Password
           </Button>
         </form>
@@ -540,8 +467,6 @@ export function ResetPasswordPage() {
 
 export function VerifyEmailChangePage() {
   const { user, refreshProfile } = useAuth();
-  const { theme } = useTheme();
-  const isAdventure = theme === 'adventure';
   const [params] = useSearchParams();
   const [token, setToken] = useState(params.get('token') ?? '');
   const [verified, setVerified] = useState(false);
@@ -565,8 +490,6 @@ export function VerifyEmailChangePage() {
     }
   };
 
-  const fieldInputClass = isAdventure ? `${inputClassName} sc-input-has-icon` : inputClassName;
-
   return (
     <AuthShell title="Confirm Email Change" subtitle="Verify your new email address using the single-use token.">
       {verified ? (
@@ -586,18 +509,17 @@ export function VerifyEmailChangePage() {
               {error}
             </div>
           )}
-          <FormField label="Verification Token" icon={isAdventure ? <KeyRound className="h-[18px] w-[18px]" /> : undefined}>
+          <FormField label="Verification Token">
             <input
               type="text"
               required
               value={token}
               onChange={(e) => setToken(e.target.value)}
-              className={fieldInputClass}
+              className={inputClassName}
               placeholder="Paste email change token..."
             />
           </FormField>
           <Button type="submit" className="sc-auth-submit w-full" loading={loading}>
-            {isAdventure && !loading && <CheckCircle2 className="h-4 w-4" />}
             Confirm New Email
           </Button>
         </form>
