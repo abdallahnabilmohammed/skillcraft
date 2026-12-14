@@ -73,6 +73,7 @@ skillcraft:
   mail:
     provider: ${SKILLCRAFT_MAIL_PROVIDER:smtp}
     api-key: ${SKILLCRAFT_MAIL_API_KEY:}
+    webhook-url: ${SKILLCRAFT_MAIL_WEBHOOK_URL:}
     from: ${SKILLCRAFT_MAIL_FROM:no-reply@skillcraft.local}
     from-name: ${SKILLCRAFT_MAIL_FROM_NAME:SkillCraft}
   jwt:

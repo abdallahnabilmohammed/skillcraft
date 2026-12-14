@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,6 +30,7 @@ public class EmailService {
     private final HttpClient httpClient;
     private final String provider;
     private final String apiKey;
+    private final String webhookUrl;
     private final String fromAddress;
     private final String fromName;
 
@@ -37,6 +39,7 @@ public class EmailService {
             ObjectMapper objectMapper,
             @Value("${skillcraft.mail.provider:smtp}") String provider,
             @Value("${skillcraft.mail.api-key:}") String apiKey,
+            @Value("${skillcraft.mail.webhook-url:}") String webhookUrl,
             @Value("${skillcraft.mail.from:no-reply@skillcraft.local}") String fromAddress,
             @Value("${skillcraft.mail.from-name:SkillCraft}") String fromName
     ) {
@@ -44,15 +47,18 @@ public class EmailService {
         this.objectMapper = objectMapper;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
+                .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
         this.provider = provider == null ? "smtp" : provider.trim().toLowerCase();
         this.apiKey = apiKey == null ? "" : apiKey.trim();
+        this.webhookUrl = webhookUrl == null ? "" : webhookUrl.trim();
         this.fromAddress = fromAddress;
         this.fromName = (fromName == null || fromName.isBlank()) ? "SkillCraft" : fromName.trim();
     }
 
     public void sendPlainText(String to, String subject, String body) {
         switch (provider) {
+            case "gas", "google-script", "webhook" -> sendViaGoogleScriptWebhook(to, subject, body);
             case "brevo" -> sendViaBrevo(to, subject, body);
             case "resend" -> sendViaResend(to, subject, body);
             default -> sendViaSmtp(to, subject, body);
@@ -70,6 +76,53 @@ public class EmailService {
             log.info("Email dispatched via SMTP to {} with subject '{}'", to, subject);
         } catch (MailException ex) {
             log.error("Failed to dispatch email via SMTP to {} with subject '{}': {}", to, subject, ex.getMessage());
+        }
+    }
+
+    private void sendViaGoogleScriptWebhook(String to, String subject, String body) {
+        if (webhookUrl.isBlank()) {
+            log.error("Cannot dispatch email via Google Apps Script: SKILLCRAFT_MAIL_WEBHOOK_URL is not configured.");
+            return;
+        }
+        try {
+            Map<String, Object> payload = Map.of(
+                    "secret", apiKey,
+                    "to", to,
+                    "subject", subject,
+                    "body", body,
+                    "fromName", fromName
+            );
+            String json = objectMapper.writeValueAsString(payload);
+            HttpRequest postRequest = HttpRequest.newBuilder(URI.create(webhookUrl))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("accept", "application/json")
+                    .header("content-type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(postRequest, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            int status = response.statusCode();
+            if (status == 301 || status == 302 || status == 303) {
+                Optional<String> location = response.headers().firstValue("location");
+                if (location.isPresent() && !location.get().isBlank()) {
+                    HttpRequest followGet = HttpRequest.newBuilder(URI.create(location.get()))
+                            .timeout(Duration.ofSeconds(20))
+                            .header("accept", "application/json")
+                            .GET()
+                            .build();
+                    response = httpClient.send(followGet, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                    status = response.statusCode();
+                }
+            }
+
+            String responseBody = response.body() == null ? "" : response.body();
+            if (status >= 200 && status < 300 && !responseBody.contains("\"ok\":false")) {
+                log.info("Email dispatched via Google Apps Script HTTPS relay to {} with subject '{}'", to, subject);
+            } else {
+                log.error("Google Apps Script relay rejected email to {} (status {}): {}", to, status, responseBody);
+            }
+        } catch (Exception ex) {
+            log.error("Failed to dispatch email via Google Apps Script relay to {} with subject '{}': {}", to, subject, ex.getMessage());
         }
     }
 
